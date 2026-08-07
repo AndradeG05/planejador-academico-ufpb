@@ -1,0 +1,10 @@
+node_modules
+.output
+.tanstack
+.nitro
+.wrangler
+.git
+.env
+.env.*
+*.log
+*.zip
