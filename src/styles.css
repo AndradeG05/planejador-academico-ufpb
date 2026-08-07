@@ -1,0 +1,165 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Planejador Acadêmico — sistema de design acadêmico.
+ * Fundo quase branco, texto azul-marinho, indigo para acoes,
+ * terracota apenas como destaque de recomendacao.
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --font-sans: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-soft: var(--success-soft);
+  --color-recommend: var(--recommend);
+  --color-recommend-foreground: var(--recommend-foreground);
+  --color-recommend-soft: var(--recommend-soft);
+  --color-elective: var(--elective);
+  --color-elective-soft: var(--elective-soft);
+  --color-complementary: var(--complementary);
+  --color-complementary-soft: var(--complementary-soft);
+  --color-blocked: var(--blocked);
+  --color-blocked-soft: var(--blocked-soft);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(0.985 0.004 250);
+  --foreground: #252a2e;
+  --card: #ffffff;
+  --card-foreground: #252a2e;
+  --popover: #ffffff;
+  --popover-foreground: #252a2e;
+  --primary: #24485a;
+  --primary-foreground: #ffffff;
+  --secondary: #eceff1;
+  --secondary-foreground: #293840;
+  --muted: #eceff1;
+  --muted-foreground: #626d74;
+  --accent: #e3e9ec;
+  --accent-foreground: #24485a;
+  --destructive: #984f4b;
+  --destructive-foreground: #ffffff;
+  --border: #d4d9dc;
+  --input: #c5cdd1;
+  --ring: #456d80;
+  --success: #15803d;
+  --success-foreground: #ffffff;
+  --success-soft: #dcfce7;
+  --recommend: #92643a;
+  --recommend-foreground: #ffffff;
+  --recommend-soft: #f3eadf;
+  --elective: #6f687a;
+  --elective-soft: #ece9ef;
+  --complementary: #4d7475;
+  --complementary-soft: #e4eeee;
+  --blocked: #737a80;
+  --blocked-soft: #eff1f2;
+  --chart-1: #24485a;
+  --chart-2: #58715d;
+  --chart-3: #92643a;
+  --chart-4: #6f687a;
+  --chart-5: #4d7475;
+  --sidebar: #f5f4f0;
+  --sidebar-foreground: #252a2e;
+  --sidebar-primary: #193746;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e3e9ec;
+  --sidebar-accent-foreground: #24485a;
+  --sidebar-border: #d4d9dc;
+  --sidebar-ring: #456d80;
+  --flowchart-background: #1c252c;
+  --flowchart-grid-line: #303c44;
+  --flowchart-glow: transparent;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-weight: 400;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .flowchart-canvas {
+    --primary: oklch(0.48 0.155 266);
+    --success: #15803d;
+    --recommend: oklch(0.55 0.12 45);
+    --elective: oklch(0.5 0.16 300);
+    --complementary: oklch(0.53 0.09 190);
+    --blocked: oklch(0.55 0.015 260);
+    background-color: var(--flowchart-background);
+    background-image:
+      radial-gradient(circle at 50% 0%, var(--flowchart-glow), transparent 42rem),
+      linear-gradient(var(--flowchart-grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--flowchart-grid-line) 1px, transparent 1px);
+    background-size:
+      100% 100%,
+      24px 24px,
+      24px 24px;
+  }
+}
+
+@utility surface-card {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 1px 2px oklch(0.26 0.055 265 / 6%);
+}
