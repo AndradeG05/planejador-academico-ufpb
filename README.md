@@ -5,6 +5,11 @@
 Desenvolvida por Giullie Andrade
 Universidade Federal da Paraíba
 
+## Acesse o planejador pelo navegador
+
+[Abrir planejador](https://planejador-academico-ufpb.gradelab.workers.dev/)
+
+
 ### Objetivo
 
 Objetivo do projeto é ajudar a visualizar fluxogramas curriculares e planejar, de maneira mais eficiente, o próximo período dos cursos de Ciência de Dados e Inteligência Artificial, Ciência da Computação e Engenharia da Computação.
@@ -75,6 +80,10 @@ Fiquem a vontade caso queiram implementar mais alguma funcionalidade.
 
 Developed by Giullie Andrade
 Federal University of Paraíba
+
+## Access the planner in your browser
+
+[Open planner](https://planejador-academico-ufpb.gradelab.workers.dev/)
 
 ### Objective
 
