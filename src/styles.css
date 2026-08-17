@@ -138,13 +138,17 @@
 }
 
 @layer components {
-  .flowchart-canvas {
+  .flowchart-canvas,
+  .flowchart-legend {
     --primary: oklch(0.48 0.155 266);
     --success: #15803d;
     --recommend: oklch(0.55 0.12 45);
     --elective: oklch(0.5 0.16 300);
     --complementary: oklch(0.53 0.09 190);
     --blocked: oklch(0.55 0.015 260);
+  }
+
+  .flowchart-canvas {
     background-color: var(--flowchart-background);
     background-image:
       radial-gradient(circle at 50% 0%, var(--flowchart-glow), transparent 42rem),
