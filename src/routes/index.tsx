@@ -28,7 +28,13 @@ import {
   expandCompletedByEquivalence,
   inferCurrentPeriod,
 } from "@/lib/prerequisites";
-import { solveCsp, validateOptions, type Solution, type SolverOptions } from "@/lib/solver";
+import {
+  getMaxCourses,
+  solveCsp,
+  validateOptions,
+  type Solution,
+  type SolverOptions,
+} from "@/lib/solver";
 import { cn } from "@/lib/utils";
 
 const SELECTED_COURSE_STORAGE_KEY = "gradeia:curso";
@@ -190,7 +196,8 @@ function Index() {
   const doneHours = courses
     .filter((course) => effectiveCompleted.has(normalizeCode(course.code)))
     .reduce((total, course) => total + course.hours, 0);
-  const warning = validateOptions(options);
+  const maxCourses = getMaxCourses(courseId);
+  const warning = validateOptions(options, courseId);
 
   const changeCourse = (nextCourseId: CourseId) => {
     if (nextCourseId === courseId) return;
@@ -210,7 +217,15 @@ function Index() {
     setShowElectivesInFlowchart(false);
     setSolution(null);
     setSelected(null);
-    setOptions((current) => ({ ...current, excludedCodes: [] }));
+    setOptions((current) => {
+      const desiredCourses = Math.min(current.desiredCourses, getMaxCourses(nextCourseId));
+      return {
+        ...current,
+        desiredCourses,
+        electiveCount: Math.min(current.electiveCount, desiredCourses),
+        excludedCodes: [],
+      };
+    });
     setStep((current) => (current === 2 ? 0 : current));
   };
 
@@ -240,11 +255,11 @@ function Index() {
       excludedCodes: Array.from(new Set([...options.excludedCodes, ...extraExcluded])),
     };
     if (extraExcluded.length) setOptions(nextOptions);
-    if (validateOptions(nextOptions)) {
+    if (validateOptions(nextOptions, courseId)) {
       setStep(1);
       return;
     }
-    setSolution(solveCsp(courses, completedCodes, nextOptions));
+    setSolution(solveCsp(courses, completedCodes, nextOptions, courseId));
     setStep(2);
   };
 
@@ -466,6 +481,7 @@ function Index() {
             {step === 1 && (
               <StepConfig
                 options={options}
+                maxCourses={maxCourses}
                 onChange={(patch) => setOptions((current) => ({ ...current, ...patch }))}
                 inferredPeriod={inferredPeriod}
                 maxPeriod={Math.max(1, ...courses.map((course) => course.period))}

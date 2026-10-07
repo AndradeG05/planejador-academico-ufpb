@@ -1,4 +1,4 @@
-import { getCompositionTargets, MAX_COURSES, MIN_COURSES, type Solution } from "./solver";
+import { getCompositionTargets, MIN_COURSES, type Solution } from "./solver";
 
 export const RESULT_DESCRIPTION =
   "Veja abaixo sua grade ideal para o próximo semestre. Volte ao fluxograma para melhor visualização!";
@@ -30,7 +30,7 @@ export const OPTIMIZATION_EXPLANATION =
 export function resultConstraints(solution: Solution): string[] {
   const { obligatoryTarget, electiveTarget } = getCompositionTargets(solution.options);
   return [
-    `Exatamente ${solution.options.desiredCourses} disciplinas (limite do sistema: ${MIN_COURSES} a ${MAX_COURSES})`,
+    `Exatamente ${solution.options.desiredCourses} disciplinas (limite do sistema: ${MIN_COURSES} a ${solution.maxCourses})`,
     `Exatamente ${obligatoryTarget} obrigatórias`,
     `Exatamente ${electiveTarget} optativas ou complementares`,
     "Todos os pré-requisitos atendidos (equivalências contam como concluídas)",

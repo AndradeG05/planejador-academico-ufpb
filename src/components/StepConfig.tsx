@@ -4,11 +4,12 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { normalizeCode, readableName, type Course } from "@/lib/curriculum";
-import { getCompositionTargets, MAX_COURSES, MIN_COURSES, type SolverOptions } from "@/lib/solver";
+import { getCompositionTargets, MIN_COURSES, type SolverOptions } from "@/lib/solver";
 import { cn } from "@/lib/utils";
 
 interface Props {
   options: SolverOptions;
+  maxCourses: number;
   onChange: (patch: Partial<SolverOptions>) => void;
   inferredPeriod: number;
   maxPeriod: number;
@@ -16,19 +17,19 @@ interface Props {
   warning: string | null;
 }
 
-const COURSE_QUANTITIES = Array.from(
-  { length: MAX_COURSES - MIN_COURSES + 1 },
-  (_, index) => MIN_COURSES + index,
-);
-
 export function StepConfig({
   options,
+  maxCourses,
   onChange,
   inferredPeriod,
   maxPeriod,
   availableCourses,
   warning,
 }: Props) {
+  const courseQuantities = Array.from(
+    { length: maxCourses - MIN_COURSES + 1 },
+    (_, index) => MIN_COURSES + index,
+  );
   const { electiveTarget, obligatoryTarget } = getCompositionTargets(options);
 
   const setDesiredCourses = (desiredCourses: number) => {
@@ -52,15 +53,18 @@ export function StepConfig({
         <div className="mb-2">
           <Label className="text-sm font-semibold">Quantidade de disciplinas</Label>
           <p className="mt-1 text-xs text-muted-foreground">
-            Escolha exatamente entre {MIN_COURSES} e {MAX_COURSES} disciplinas.
+            Escolha exatamente entre {MIN_COURSES} e {maxCourses} disciplinas.
           </p>
         </div>
         <div
           role="radiogroup"
           aria-label="Quantidade exata de disciplinas"
-          className="grid max-w-sm grid-cols-4 gap-2"
+          className={cn(
+            "grid max-w-sm gap-2",
+            courseQuantities.length === 5 ? "grid-cols-5" : "grid-cols-4",
+          )}
         >
-          {COURSE_QUANTITIES.map((quantity) => {
+          {courseQuantities.map((quantity) => {
             const active = options.desiredCourses === quantity;
             return (
               <Button

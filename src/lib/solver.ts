@@ -16,6 +16,10 @@ import { solveLpRelaxation } from "./simplex";
 export const MIN_COURSES = 4;
 export const MAX_COURSES = 7;
 
+export function getMaxCourses(courseId?: string): number {
+  return courseId === "engenharia-computacao" ? 8 : MAX_COURSES;
+}
+
 /** Limite de segurança da busca; ao ser atingido, a otimalidade não é garantida. */
 const NODE_LIMIT = 300000;
 const BOUND_TOLERANCE = 1e-9;
@@ -52,6 +56,7 @@ export interface Solution {
   excludedCodes: string[];
   currentPeriod: number;
   options: SolverOptions;
+  maxCourses: number;
   stats: SolverStats;
 }
 
@@ -132,7 +137,12 @@ export function buildContext(
   return { candidates, priorities, blocked, currentPeriod, excluded };
 }
 
-function baseSolution(ctx: Context, options: SolverOptions, stats: SolverStats): Solution {
+function baseSolution(
+  ctx: Context,
+  options: SolverOptions,
+  stats: SolverStats,
+  maxCourses: number,
+): Solution {
   return {
     status: "inviavel",
     message: "",
@@ -146,6 +156,7 @@ function baseSolution(ctx: Context, options: SolverOptions, stats: SolverStats):
     excludedCodes: ctx.excluded,
     currentPeriod: ctx.currentPeriod,
     options,
+    maxCourses,
     stats,
   };
 }
@@ -184,17 +195,18 @@ function finalize(solution: Solution, selectedCourses: Course[]): Solution {
   return solution;
 }
 
-export function validateOptions(options: SolverOptions): string | null {
+export function validateOptions(options: SolverOptions, courseId?: string): string | null {
+  const maxCourses = getMaxCourses(courseId);
   if (
     !Number.isInteger(options.desiredCourses) ||
     options.desiredCourses < MIN_COURSES ||
-    options.desiredCourses > MAX_COURSES
+    options.desiredCourses > maxCourses
   ) {
     return (
       "A quantidade de disciplinas deve ser um número inteiro entre " +
       MIN_COURSES +
       " e " +
-      MAX_COURSES +
+      maxCourses +
       "."
     );
   }
@@ -296,11 +308,12 @@ export function solveCsp(
   courses: Course[],
   completed: Iterable<string>,
   options: SolverOptions,
+  courseId?: string,
 ): Solution {
   const stats = emptyStats();
   const ctx = buildContext(courses, completed, options);
-  const solution = baseSolution(ctx, options, stats);
-  const warning = validateOptions(options);
+  const solution = baseSolution(ctx, options, stats, getMaxCourses(courseId));
+  const warning = validateOptions(options, courseId);
 
   if (warning) {
     solution.status = "inviavel";
