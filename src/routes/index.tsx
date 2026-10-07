@@ -22,6 +22,7 @@ import { CURRICULUM } from "@/data/curriculum";
 import { COMPUTER_SCIENCE_CURRICULUM } from "@/data/curriculum-ciencia-computacao";
 import { COMPUTER_ENGINEERING_CURRICULUM } from "@/data/curriculum-engenharia-computacao";
 import { normalizeCode, type Course } from "@/lib/curriculum";
+import { RESULT_DESCRIPTION } from "@/lib/result-content";
 import {
   availableCourses as listAvailable,
   expandCompletedByEquivalence,
@@ -449,8 +450,7 @@ function Index() {
               {step === 0 &&
                 "Marque tudo que você já pagou. Suas marcações ficam salvas neste navegador."}
               {step === 1 && "Defina a quantidade e a composição exatas da próxima grade."}
-              {step === 2 &&
-                "Veja abaixo sua grade ideal para o próximo semestre. Volte ao fluxograma para melhor visualização!"}
+              {step === 2 && RESULT_DESCRIPTION}
             </p>
 
             {step === 0 && (
@@ -477,6 +477,7 @@ function Index() {
               <ResultPanel
                 solution={solution}
                 courses={courses}
+                courseName={activeCourse.name}
                 onPlanB={(code) => run([code])}
                 onEdit={() => setStep(1)}
                 onOpenCourse={setSelected}

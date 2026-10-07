@@ -1,4 +1,5 @@
-import { AlertTriangle, Info, Lock, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, Download, Info, Lock, RefreshCw } from "lucide-react";
 
 import {
   Accordion,
@@ -9,11 +10,20 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { KIND_LABELS, normalizeCode, readableName, type Course } from "@/lib/curriculum";
-import { getCompositionTargets, isElective, type Solution } from "@/lib/solver";
+import {
+  executionSummary,
+  OPTIMIZATION_EXPLANATION,
+  PRIORITY_FORMULA,
+  RECOMMENDATION_OBJECTIVE,
+  RESULT_STATUS_LABELS,
+  resultConstraints,
+} from "@/lib/result-content";
+import { isElective, type Solution } from "@/lib/solver";
 
 interface Props {
   solution: Solution;
   courses: Course[];
+  courseName: string;
   onPlanB: (code: string) => void;
   onEdit: () => void;
   onOpenCourse: (course: Course) => void;
@@ -24,23 +34,32 @@ const STATUS_META: Record<
   { label: string; className: string; icon: typeof Info }
 > = {
   aproximacao: {
-    label: "Busca interrompida pelo limite de segurança",
+    label: RESULT_STATUS_LABELS.aproximacao,
     className: "border-recommend/40 bg-recommend-soft text-recommend",
     icon: Info,
   },
   inviavel: {
-    label: "Configuração inviável",
+    label: RESULT_STATUS_LABELS.inviavel,
     className: "border-destructive/40 bg-destructive/5 text-destructive",
     icon: AlertTriangle,
   },
   sem_candidatas: {
-    label: "Sem disciplinas candidatas",
+    label: RESULT_STATUS_LABELS.sem_candidatas,
     className: "border-destructive/40 bg-destructive/5 text-destructive",
     icon: AlertTriangle,
   },
 };
 
-export function ResultPanel({ solution, courses, onPlanB, onEdit, onOpenCourse }: Props) {
+export function ResultPanel({
+  solution,
+  courses,
+  courseName,
+  onPlanB,
+  onEdit,
+  onOpenCourse,
+}: Props) {
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const meta = solution.status === "otimo" ? null : STATUS_META[solution.status];
   const StatusIcon = meta?.icon;
   const nameOf = (code: string) => {
@@ -48,9 +67,21 @@ export function ResultPanel({ solution, courses, onPlanB, onEdit, onOpenCourse }
     return found ? found.code + " — " + readableName(found.name) : code;
   };
   const blockedEntries = Object.entries(solution.blocked);
-  const { obligatoryTarget, electiveTarget } = getCompositionTargets(solution.options);
   const selectedElectives = solution.selected.filter(isElective).length;
   const selectedObligatory = solution.selected.length - selectedElectives;
+
+  const downloadPdf = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const { downloadResultPdf } = await import("@/lib/download-result-pdf");
+      await downloadResultPdf(solution, courses, courseName);
+    } catch {
+      setExportError("Não foi possível baixar o PDF. Tente novamente.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -120,7 +151,22 @@ export function ResultPanel({ solution, courses, onPlanB, onEdit, onOpenCourse }
         <Button variant="outline" onClick={onEdit}>
           Editar escolhas
         </Button>
+        <Button
+          variant="outline"
+          onClick={downloadPdf}
+          disabled={exporting}
+          aria-busy={exporting}
+          className="gap-1.5 [&_svg]:size-3.5"
+        >
+          <Download aria-hidden="true" />
+          {exporting ? "Gerando PDF…" : "Baixar PDF"}
+        </Button>
       </div>
+      {exportError && (
+        <p role="alert" className="text-sm text-foreground">
+          {exportError}
+        </p>
+      )}
 
       <Accordion type="single" collapsible className="surface-card px-4">
         <AccordionItem value="como" className="border-none">
@@ -130,49 +176,23 @@ export function ResultPanel({ solution, courses, onPlanB, onEdit, onOpenCourse }
           <AccordionContent className="space-y-3 text-sm text-muted-foreground">
             <p>
               <span className="font-medium text-foreground">Objetivo: </span>
-              maximizar a soma das prioridades entre as grades que respeitam exatamente a composição
-              solicitada.
+              {RECOMMENDATION_OBJECTIVE}
             </p>
             <p className="font-medium text-foreground">Fórmula de prioridade por disciplina</p>
             <ul className="grid gap-1 sm:grid-cols-2">
-              <li>+1000 obrigatória</li>
-              <li>+500 pendente de período anterior</li>
-              <li>+100 × disciplinas futuras destravadas</li>
-              <li>+300 pré-requisito direto de disciplina avançada</li>
-              <li>+200 gargalo na cadeia curricular</li>
-              <li>+100 está no período atual</li>
-              <li>+75 × períodos de atraso</li>
-              <li>+50 optativa obrigatória</li>
-              <li>+10 complementar</li>
+              {PRIORITY_FORMULA.map((formula) => (
+                <li key={formula}>{formula}</li>
+              ))}
             </ul>
             <p className="font-medium text-foreground">Restrições aplicadas</p>
             <ul className="list-disc space-y-1 pl-5">
-              <li>
-                Exatamente {solution.options.desiredCourses} disciplinas (limite do sistema: 4 a 7)
-              </li>
-              <li>Exatamente {obligatoryTarget} obrigatórias</li>
-              <li>Exatamente {electiveTarget} optativas ou complementares</li>
-              <li>Todos os pré-requisitos atendidos (equivalências contam como concluídas)</li>
-              <li>
-                {solution.options.excludedCodes.length
-                  ? "Excluídas por você: " + solution.options.excludedCodes.join(", ")
-                  : "Nenhuma disciplina excluída"}
-              </li>
-              <li>Conflitos de horário não são avaliados porque a matriz não informa horários.</li>
+              {resultConstraints(solution).map((constraint) => (
+                <li key={constraint}>{constraint}</li>
+              ))}
             </ul>
             <p>Período atual considerado: {solution.currentPeriod}º.</p>
-            <p>
-              Otimização realizada com CSP + Branch and Bound, utilizando Simplex internamente para
-              calcular limites superiores. A carga horária é somada somente após a escolha e não
-              influencia a solução.
-            </p>
-            <p className="tabular-nums">
-              Execução: {solution.stats.visitedNodes} nós visitados · {solution.stats.prunedByBound}{" "}
-              podas por limite · {solution.stats.prunedByAvailability} podas por disponibilidade ·{" "}
-              {solution.stats.prunedByComposition} podas por composição ·{" "}
-              {solution.stats.lpRelaxationsSolved} relaxações resolvidas ·{" "}
-              {solution.stats.simplexIterations} iterações do Simplex.
-            </p>
+            <p>{OPTIMIZATION_EXPLANATION}</p>
+            <p className="tabular-nums">{executionSummary(solution)}</p>
           </AccordionContent>
         </AccordionItem>
       </Accordion>
