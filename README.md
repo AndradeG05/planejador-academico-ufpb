@@ -1,11 +1,18 @@
+![Interface do Planejador Acadêmico UFPB](docs/images/planejador-academico.jpg)
+
 - # PT-BR
 
-## Planejador Acadêmico UFPB
+### Planejador Acadêmico UFPB
 
 Desenvolvida por Giullie Andrade
 Universidade Federal da Paraíba
 
-## Objetivo
+## Acesse o planejador pelo navegador
+
+[Abrir planejador](https://planejador-academico-ufpb.gradelab.workers.dev/)
+
+
+### Objetivo
 
 Objetivo do projeto é ajudar a visualizar fluxogramas curriculares e planejar, de maneira mais eficiente, o próximo período dos cursos de Ciência de Dados e Inteligência Artificial, Ciência da Computação e Engenharia da Computação.
 
@@ -23,7 +30,7 @@ node --version
 npm --version
 ```
 
-## Como rodar localmente
+### Como rodar localmente
 
 Abra um terminal na pasta que contém o `package.json` e execute:
 
@@ -48,7 +55,7 @@ Get-ChildItem -Path . -Filter package.json -Recurse
 Set-Location "C:\caminho\mostrado\pelo\comando"
 ```
 
-## Verificações
+#### Verificações
 
 ```bash
 npm run typecheck
@@ -63,78 +70,81 @@ npm run build
 npm start
 ```
 
-## Observações
+### Observações
 
 O projeto está ainda em desenvolvimento, como as grades curriculares da UFPB passam por ajustes de tempos em tempos, faz sentido revisar a disponibilidade das matérias a cada semestre no site oficial da universidade. A proposta é mais focado em explorar algoritmos e otimização linear como ferramenta de apoio ao planejamento das grades.
 
 Fiquem a vontade caso queiram implementar mais alguma funcionalidade.
 
-- # EN-USA
+- # EN-US
 
-## UFPB Academic Planner
+### UFPB Academic Planner
 
 Developed by Giullie Andrade
 Federal University of Paraíba
 
-## Objective
+## Access the planner in your browser
+
+[Open planner](https://planejador-academico-ufpb.gradelab.workers.dev/)
+
+### Objective
 
 The project's objective is to help visualize curriculum flowcharts and plan, more efficiently, the upcoming semester for the Data Science and Artificial Intelligence, Computer Science, and Computer Engineering programs.
 
 The project has its own interface built with React and TypeScript, along with a custom solver based on CSP, Branch and Bound, and bounds computed via Simplex. The goal is to maximize the sum of priorities among schedules that respect exactly the composition requested by the student.
 
-## Requirements
+### Requirements
 
 - Node.js 20.19 or higher, or Node.js 22.12 or higher;
 - npm, included with the Node.js installation.
 
 Check the installation:
 
-\`\`\`bash
+```bash
 node --version
 npm --version
-\`\`\`
+```
 
 ## Running locally
 
 Open a terminal in the folder containing `package.json` and run:
 
-\`\`\`bash
+```bash
 npm ci
 npm run dev
-\`\`\`
+```
 
 Then open the address shown in the output.
 
 On PowerShell, if Windows execution policy blocks `npm`, use `npm.cmd`:
 
-\`\`\`powershell
+```powershell
 npm.cmd ci
 npm.cmd run dev
-\`\`\`
+```
 
 If you see an `ENOENT` error saying `package.json` was not found, the terminal is in the wrong folder. Locate the file and move to the correct folder:
 
-\`\`\`powershell
+```powershell
 Get-ChildItem -Path . -Filter package.json -Recurse
-Set-Location "C:\path\shown\by\the\command"
-\`\`\`
+Set-Location "C:\caminho\mostrado\pelo\comando"
+```
 
-## Checks
+### Checks
 
-\`\`\`bash
+```bash
 npm run typecheck
 npm run lint
 npm run build
-\`\`\`
-
+```
 To test the production server build:
 
-\`\`\`bash
+```bash
 npm run build
 npm start
-\`\`\`
+```
 
-## Notes
+### Notes
 
 The project is still under development. Since UFPB's curricula undergo periodic adjustments, it makes sense to review course availability each semester on the university's official website. The focus of this project is exploring algorithms and linear optimization as a support tool for curriculum planning.
 
