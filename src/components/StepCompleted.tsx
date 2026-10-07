@@ -1,5 +1,12 @@
-import { useMemo, useState } from "react";
-import { CheckCircle2, Search, Trash2 } from "lucide-react";
+import {
+  startTransition,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { Search, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +33,15 @@ interface Props {
   onClear: () => void;
 }
 
+const COURSE_TAP_TOLERANCE = 12;
+
+interface CourseTouchSession {
+  code: string;
+  startX: number;
+  startY: number;
+  moved: boolean;
+}
+
 export function StepCompleted({
   courses,
   completedCodes,
@@ -34,7 +50,87 @@ export function StepCompleted({
   onClear,
 }: Props) {
   const [query, setQuery] = useState("");
-  const completed = useMemo(() => new Set(completedCodes.map(normalizeCode)), [completedCodes]);
+  const [optimisticCompletedCodes, setOptimisticCompletedCodes] = useState(completedCodes);
+  const courseTouchSessionsRef = useRef<Map<number, CourseTouchSession>>(new Map());
+  const lastTouchSelectionRef = useRef<{ code: string; timestamp: number } | null>(null);
+  const completed = useMemo(
+    () => new Set(optimisticCompletedCodes.map(normalizeCode)),
+    [optimisticCompletedCodes],
+  );
+
+  useEffect(() => setOptimisticCompletedCodes(completedCodes), [completedCodes]);
+
+  const toggleCourse = (code: string) => {
+    const normalized = normalizeCode(code);
+    setOptimisticCompletedCodes((current) =>
+      current.includes(normalized)
+        ? current.filter((candidateCode) => candidateCode !== normalized)
+        : [...current, normalized],
+    );
+    startTransition(() => onToggle(code));
+  };
+
+  const handleCoursePointerDown = (event: ReactPointerEvent<HTMLButtonElement>, code: string) => {
+    if (event.pointerType !== "touch") {
+      lastTouchSelectionRef.current = null;
+      return;
+    }
+    courseTouchSessionsRef.current.set(event.pointerId, {
+      code,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+    });
+  };
+
+  const handleCoursePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const session = courseTouchSessionsRef.current.get(event.pointerId);
+    if (!session || session.moved) return;
+    session.moved =
+      Math.hypot(event.clientX - session.startX, event.clientY - session.startY) >=
+      COURSE_TAP_TOLERANCE;
+  };
+
+  const handleCoursePointerUp = (event: ReactPointerEvent<HTMLButtonElement>, code: string) => {
+    if (event.pointerType !== "touch") return;
+    const session = courseTouchSessionsRef.current.get(event.pointerId);
+    courseTouchSessionsRef.current.delete(event.pointerId);
+    if (!session || session.code !== code) return;
+
+    lastTouchSelectionRef.current = { code, timestamp: Date.now() };
+    if (!session.moved) toggleCourse(code);
+  };
+
+  const handleCoursePointerCancel = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    courseTouchSessionsRef.current.delete(event.pointerId);
+  };
+
+  const handleCourseClick = (code: string) => {
+    const lastTouchSelection = lastTouchSelectionRef.current;
+    if (lastTouchSelection?.code === code && Date.now() - lastTouchSelection.timestamp < 1000) {
+      lastTouchSelectionRef.current = null;
+      return;
+    }
+    toggleCourse(code);
+  };
+
+  const togglePeriod = (period: number, select: boolean, periodCourses: Course[]) => {
+    const periodCodes = new Set(periodCourses.map((course) => normalizeCode(course.code)));
+    setOptimisticCompletedCodes((current) => {
+      const next = new Set(current.map(normalizeCode));
+      for (const code of periodCodes) {
+        if (select) next.add(code);
+        else next.delete(code);
+      }
+      return Array.from(next);
+    });
+    startTransition(() => onTogglePeriod(period, select));
+  };
+
+  const clearCompleted = () => {
+    setOptimisticCompletedCodes([]);
+    startTransition(onClear);
+  };
 
   const totalHours = courses.reduce((sum, c) => sum + c.hours, 0);
   const doneHours = courses
@@ -60,8 +156,8 @@ export function StepCompleted({
   }, [courses, query]);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="completed-step space-y-6">
+      <div className="completed-tools">
         <div className="relative w-full sm:max-w-sm">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -72,12 +168,12 @@ export function StepCompleted({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Buscar por código ou nome"
             aria-label="Buscar disciplina"
-            className="pl-9"
+            className="course-search pl-9"
           />
         </div>
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="outline" className="gap-2">
+            <Button variant="outline" className="clear-progress gap-2">
               <Trash2 className="size-4" aria-hidden="true" />
               Limpar progresso
             </Button>
@@ -91,42 +187,52 @@ export function StepCompleted({
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              <AlertDialogAction onClick={onClear}>Limpar</AlertDialogAction>
+              <AlertDialogAction onClick={clearCompleted}>Limpar</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
       </div>
 
-      <div className="rounded-lg border border-border bg-secondary/40 p-3">
+      <div className="completed-summary">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="font-medium">
             {completed.size} de {courses.length} disciplinas concluídas
           </span>
-          <span className="text-muted-foreground">
+          <span className="tabular-nums">
             {doneHours}h de {totalHours}h
           </span>
         </div>
-        <Progress value={(doneHours / totalHours) * 100} className="mt-2 h-2" />
+        <Progress
+          value={(doneHours / totalHours) * 100}
+          className="completed-progress mt-3 h-1.5"
+        />
       </div>
 
-      <div className="space-y-5">
+      <div className="course-groups">
         {groups.map((group) => {
           const allSelected = group.items.every((c) => completed.has(normalizeCode(c.code)));
           return (
-            <div key={group.period}>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold">
-                  {group.period === 0 ? "Optativas e complementares" : `${group.period}º período`}
-                </h4>
+            <div key={group.period} className="course-group">
+              <div className="course-group-heading">
+                <div className="course-period-title">
+                  <h4 className="text-sm font-bold">
+                    {group.period === 0 ? "Optativas e complementares" : `${group.period}º período`}
+                  </h4>
+                  <span className="course-period-count">
+                    {group.items.filter((c) => completed.has(normalizeCode(c.code))).length}/
+                    {group.items.length} concluídas
+                  </span>
+                </div>
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => onTogglePeriod(group.period, !allSelected)}
+                  className="mark-period touch-pan-y"
+                  onClick={() => togglePeriod(group.period, !allSelected, group.items)}
                 >
                   {allSelected ? "Desmarcar período" : "Marcar período inteiro"}
                 </Button>
               </div>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {group.items.map((course) => {
                   const isDone = completed.has(normalizeCode(course.code));
                   return (
@@ -134,30 +240,26 @@ export function StepCompleted({
                       key={course.code}
                       type="button"
                       aria-pressed={isDone}
-                      onClick={() => onToggle(course.code)}
+                      data-kind={course.kind}
+                      onPointerDown={(event) => handleCoursePointerDown(event, course.code)}
+                      onPointerMove={handleCoursePointerMove}
+                      onPointerUp={(event) => handleCoursePointerUp(event, course.code)}
+                      onPointerCancel={handleCoursePointerCancel}
+                      onClick={() => handleCourseClick(course.code)}
                       className={cn(
-                        "flex items-start gap-2 rounded-lg border p-3 text-left text-sm transition-colors",
-                        isDone
-                          ? "border-success/50 bg-success-soft"
-                          : "border-border bg-card hover:bg-secondary",
+                        "course-choice touch-pan-y",
+                        isDone && "course-choice-completed",
                       )}
                     >
-                      <CheckCircle2
-                        className={cn(
-                          "mt-0.5 size-4 shrink-0",
-                          isDone ? "text-success" : "text-muted-foreground/50",
-                        )}
-                        aria-hidden="true"
-                      />
-                      <span>
-                        <span className="block text-[10px] font-medium text-muted-foreground">
-                          {course.code}
-                        </span>
-                        <span className="block font-semibold leading-snug">
-                          {readableName(course.name)}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {course.hours}h · {KIND_LABELS[course.kind] ?? course.kind}
+                      <span className="course-checkmark" aria-hidden="true" />
+                      <span className="course-choice-content">
+                        <span className="course-choice-code">{course.code}</span>
+                        <span className="course-choice-name">{readableName(course.name)}</span>
+                        <span className="course-choice-meta">
+                          <span className="course-kind">
+                            {KIND_LABELS[course.kind] ?? course.kind}
+                          </span>
+                          <span className="course-hours">{course.hours}h</span>
                         </span>
                       </span>
                     </button>

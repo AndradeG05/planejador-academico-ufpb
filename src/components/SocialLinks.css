@@ -1,0 +1,111 @@
+/* Social links supplied by the user; scoped to avoid affecting planner controls. */
+.planner-footer .social-links {
+  margin-left: auto;
+  padding-block: 0.5rem;
+}
+
+.social-links-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.social-links-item {
+  position: relative;
+}
+
+.social-links-anchor {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+  overflow: hidden;
+  border-radius: 50%;
+  color: #4d4d4d;
+  background: #fff;
+  transition:
+    color 300ms ease-in-out,
+    box-shadow 300ms ease-in-out;
+}
+
+.social-links-anchor svg {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+
+.social-links-fill {
+  position: absolute;
+  inset: 0;
+  transform: translateY(100%);
+  transition: transform 300ms ease-in-out;
+  background: var(--social-fill);
+}
+
+.social-links-item:has([data-social="linkedin"]) {
+  --social-fill: #0274b3;
+}
+
+.social-links-item:has([data-social="github"]) {
+  --social-fill: #24262a;
+}
+
+.social-links-item:has([data-social="email"]) {
+  --social-fill: #17675f;
+}
+
+.social-links-anchor:is(:hover, :focus-visible) {
+  color: #fff;
+  box-shadow: 3px 2px 45px rgb(0 0 0 / 12%);
+}
+
+.social-links-anchor:is(:hover, :focus-visible) .social-links-fill {
+  transform: translateY(0);
+}
+
+.social-links-anchor:focus-visible {
+  outline: 2px solid #8fe3ff;
+  outline-offset: 4px;
+}
+
+.social-links-tooltip {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 0.75rem);
+  z-index: 2;
+  padding: 6px 10px;
+  border-radius: 5px;
+  background: #24262a;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(calc(-50% + 8px));
+  transition:
+    opacity 300ms ease,
+    transform 300ms ease,
+    visibility 300ms;
+}
+
+.social-links-item:has(.social-links-anchor:is(:hover, :focus-visible)) .social-links-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .social-links-anchor,
+  .social-links-fill,
+  .social-links-tooltip {
+    transition: none;
+  }
+}

@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Info, Lock, RefreshCw } from "lucide-react";
+import { AlertTriangle, Info, Lock, RefreshCw } from "lucide-react";
 
 import {
   Accordion,
@@ -20,14 +20,9 @@ interface Props {
 }
 
 const STATUS_META: Record<
-  Solution["status"],
-  { label: string; className: string; icon: typeof CheckCircle2 }
+  Exclude<Solution["status"], "otimo">,
+  { label: string; className: string; icon: typeof Info }
 > = {
-  otimo: {
-    label: "Sua grade ideal está pronta!",
-    className: "border-success/40 bg-success-soft text-success",
-    icon: CheckCircle2,
-  },
   aproximacao: {
     label: "Busca interrompida pelo limite de segurança",
     className: "border-recommend/40 bg-recommend-soft text-recommend",
@@ -46,8 +41,8 @@ const STATUS_META: Record<
 };
 
 export function ResultPanel({ solution, courses, onPlanB, onEdit, onOpenCourse }: Props) {
-  const meta = STATUS_META[solution.status];
-  const StatusIcon = meta.icon;
+  const meta = solution.status === "otimo" ? null : STATUS_META[solution.status];
+  const StatusIcon = meta?.icon;
   const nameOf = (code: string) => {
     const found = courses.find((course) => normalizeCode(course.code) === normalizeCode(code));
     return found ? found.code + " — " + readableName(found.name) : code;
@@ -59,13 +54,15 @@ export function ResultPanel({ solution, courses, onPlanB, onEdit, onOpenCourse }
 
   return (
     <div className="space-y-5">
-      <div className={"flex items-start gap-3 rounded-xl border p-4 " + meta.className}>
-        <StatusIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-        <div>
-          <p className="text-sm font-semibold">{meta.label}</p>
-          <p className="mt-1 text-sm opacity-90">{solution.message}</p>
+      {meta && StatusIcon && (
+        <div className={"flex items-start gap-3 rounded-xl border p-4 " + meta.className}>
+          <StatusIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+          <div>
+            <p className="text-sm font-semibold">{meta.label}</p>
+            <p className="mt-1 text-sm opacity-90">{solution.message}</p>
+          </div>
         </div>
-      </div>
+      )}
 
       {solution.selected.length > 0 && (
         <>
@@ -78,10 +75,7 @@ export function ResultPanel({ solution, courses, onPlanB, onEdit, onOpenCourse }
 
           <div className="grid gap-3">
             {solution.selected.map((course) => (
-              <article
-                key={course.code}
-                className="rounded-xl border border-recommend/40 bg-recommend-soft/60 p-4"
-              >
+              <article key={course.code} className="rounded-xl border border-black bg-white p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-[11px] font-medium text-muted-foreground">{course.code}</p>

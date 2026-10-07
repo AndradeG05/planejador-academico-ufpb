@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowDown, ClipboardList, GraduationCap } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, ClipboardList, GraduationCap } from "lucide-react";
 
 import { CourseDialog } from "@/components/CourseDialog";
 import { Flowchart } from "@/components/Flowchart";
+import { PlannerMenu, type PlannerView } from "@/components/PlannerMenu";
 import { ResultPanel } from "@/components/ResultPanel";
 import { StepCompleted } from "@/components/StepCompleted";
 import { StepConfig } from "@/components/StepConfig";
+import { SocialLinks, type SocialLink } from "@/components/SocialLinks";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -109,7 +111,18 @@ export const Route = createFileRoute("/")({
 
 const STEPS = ["O que você já concluiu?", "Configure sua próxima grade", "Resultado"];
 
+// Contatos informados pela autora.
+const SOCIAL_LINKS: readonly SocialLink[] = [
+  { network: "linkedin", href: "https://www.linkedin.com/in/giullie-andrade-3526382a3" },
+  { network: "github", href: "https://github.com/AndradeG05" },
+  {
+    network: "email",
+    href: "https://mail.google.com/mail/?view=cm&fs=1&to=giullieandrade%40gmail.com",
+  },
+];
+
 function Index() {
+  const [activeView, setActiveView] = useState<PlannerView>("ferramenta");
   const [courseId, setCourseId] = useState<CourseId>(DEFAULT_COURSE_ID);
   const activeCourse = courseOption(courseId);
   const courses: Course[] = activeCourse.courses;
@@ -235,194 +248,274 @@ function Index() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
-      <header className="mb-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="flex items-center gap-2 text-sm font-semibold text-primary">
-              <GraduationCap className="size-4" aria-hidden="true" />
-              {activeCourse.name}
+    <main className="academic-planner mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+      <PlannerMenu activeView={activeView} onChange={setActiveView} />
+
+      <section
+        id="painel-como-utilizar"
+        role="tabpanel"
+        aria-labelledby="menu-como-utilizar"
+        hidden={activeView !== "como-utilizar"}
+        tabIndex={0}
+        className="planner-panel planner-info planner-theme"
+      >
+        <h1>Como utilizar</h1>
+        <p>Planeje o próximo semestre a partir das disciplinas que você já concluiu.</p>
+        <ol className="planner-guide">
+          <li>
+            <h2>Escolha seu curso</h2>
+            <p>Na ferramenta, use “Trocar curso” para selecionar a matriz curricular.</p>
+          </li>
+          <li>
+            <h2>Marque as disciplinas concluídas</h2>
+            <p>
+              Clique em “Começar planejamento”. Busque uma disciplina pelo nome ou código e marque
+              as que você já concluiu. Você também pode marcar um período inteiro.
             </p>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Planejador de grade curricular
-            </h1>
-            <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
-              Visualize sua trajetória e planeje os próximos passos.
+          </li>
+          <li>
+            <h2>Configure a próxima grade</h2>
+            <p>
+              Clique em “Continuar”, escolha a quantidade de disciplinas e defina se deseja incluir
+              optativas.
             </p>
-          </div>
-          <Button
-            className="gap-2"
-            onClick={() => {
-              setStep(0);
-              document.getElementById("planejamento")?.scrollIntoView({ behavior: "smooth" });
-            }}
-          >
-            <ClipboardList className="size-4" aria-hidden="true" />
-            Começar planejamento
-          </Button>
-        </div>
-        <div className="mt-4 max-w-md">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>
-              {effectiveCompleted.size} de {courses.length} disciplinas concluídas
-            </span>
-            <span className="tabular-nums">
-              {doneHours}h / {totalHours}h
-            </span>
-          </div>
-          <Progress value={(doneHours / totalHours) * 100} className="mt-1.5 h-2" />
-        </div>
-      </header>
-
-      <div className="mb-3 flex flex-col gap-2 rounded-lg border border-border bg-card px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="min-w-0 text-sm">
-          <span className="text-muted-foreground">Curso: </span>
-          <span className="font-semibold">{activeCourse.name}</span>
-        </p>
-        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="bg-primary font-semibold text-primary-foreground shadow-sm hover:bg-sidebar-primary hover:text-primary-foreground active:bg-sidebar-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
-              >
-                Trocar curso
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              className="w-[calc(100vw-2rem)] max-w-sm"
-              aria-label="Escolher curso"
-            >
-              {COURSE_OPTIONS.map((course) => (
-                <DropdownMenuItem
-                  key={course.id}
-                  aria-current={course.id === courseId ? "true" : undefined}
-                  className={cn("whitespace-normal", course.id === courseId && "bg-secondary")}
-                  onSelect={() => changeCourse(course.id)}
-                >
-                  {course.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <label
-            htmlFor="show-electives-flowchart"
-            className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-sm font-semibold"
-          >
-            <Switch
-              id="show-electives-flowchart"
-              checked={showElectivesInFlowchart}
-              onCheckedChange={setShowElectivesInFlowchart}
-              aria-label="Mostrar optativas"
-            />
-            <span>Mostrar optativas</span>
-          </label>
-        </div>
-      </div>
-
-      <Flowchart
-        key={courseId}
-        courses={courses}
-        showElectives={showElectivesInFlowchart}
-        layoutKey={courseId + ":" + showElectivesInFlowchart}
-        completed={effectiveCompleted}
-        recommended={recommended}
-        onSelect={setSelected}
-        selectedCode={selected ? normalizeCode(selected.code) : null}
-      />
-
-      <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-        <ArrowDown className="size-3.5" aria-hidden="true" />
-        Matriz fornecida no projeto ({courses.length} componentes). Confirme sempre a oferta no
-        SIGAA.
-      </div>
-
-      <section id="planejamento" className="mt-10 scroll-mt-6">
-        <ol className="mb-6 flex flex-wrap gap-2" aria-label="Etapas do planejamento">
-          {STEPS.map((label, index) => (
-            <li key={label}>
-              <button
-                type="button"
-                onClick={() => setStep(index)}
-                aria-current={step === index ? "step" : undefined}
-                disabled={index === 2 && !solution}
-                className={cn(
-                  "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50",
-                  step === index
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-card text-muted-foreground hover:bg-secondary",
-                )}
-              >
-                {index + 1}. {label}
-              </button>
-            </li>
-          ))}
+          </li>
+          <li>
+            <h2>Confira a recomendação</h2>
+            <p>
+              Clique em “Gerar recomendação” para consultar as disciplinas sugeridas e suas
+              justificativas. Confirme a oferta e os horários no SIGAA antes da matrícula.
+            </p>
+          </li>
         </ol>
+        <p className="planner-info-note">Suas marcações ficam salvas neste navegador, por curso.</p>
+        <Button onClick={() => setActiveView("ferramenta")}>
+          Abrir ferramenta <ArrowRight className="size-4" aria-hidden="true" />
+        </Button>
+      </section>
 
-        <div className="surface-card p-4 sm:p-6">
-          <h2 className="mb-1 text-lg font-bold">{STEPS[step]}</h2>
-          <p className="mb-5 text-sm text-muted-foreground">
-            {step === 0 &&
-              "Marque tudo que você já pagou. Suas marcações ficam salvas neste navegador."}
-            {step === 1 && "Defina a quantidade e a composição exatas da próxima grade."}
-            {step === 2 && "Recomendação para o próximo semestre."}
-          </p>
-
-          {step === 0 && (
-            <StepCompleted
-              key={courseId}
-              courses={courses}
-              completedCodes={completedCodes}
-              onToggle={toggle}
-              onTogglePeriod={togglePeriod}
-              onClear={() => setCompletedCodes([])}
-            />
-          )}
-          {step === 1 && (
-            <StepConfig
-              options={options}
-              onChange={(patch) => setOptions((current) => ({ ...current, ...patch }))}
-              inferredPeriod={inferredPeriod}
-              maxPeriod={Math.max(1, ...courses.map((course) => course.period))}
-              availableCourses={available}
-              warning={warning}
-            />
-          )}
-          {step === 2 && solution && (
-            <ResultPanel
-              solution={solution}
-              courses={courses}
-              onPlanB={(code) => run([code])}
-              onEdit={() => setStep(1)}
-              onOpenCourse={setSelected}
-            />
-          )}
-
-          {step < 2 && (
-            <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-border pt-5">
-              {step > 0 && (
-                <Button variant="outline" onClick={() => setStep(step - 1)}>
-                  Voltar
-                </Button>
-              )}
-              {step === 0 && <Button onClick={() => setStep(1)}>Continuar</Button>}
-              {step === 1 && (
-                <Button className="gap-2" disabled={Boolean(warning)} onClick={() => run()}>
-                  <ClipboardList className="size-4" aria-hidden="true" />
-                  Gerar recomendação
-                </Button>
-              )}
-              {step === 1 && warning && <span className="text-sm text-destructive">{warning}</span>}
-            </div>
-          )}
+      <section
+        id="painel-contatos"
+        role="tabpanel"
+        aria-labelledby="menu-contatos"
+        hidden={activeView !== "contatos"}
+        tabIndex={0}
+        className="planner-panel planner-info planner-theme"
+      >
+        <div className="planner-contact-layout">
+          <div>
+            <h1>Contatos</h1>
+            <p>
+              Desenvolvido por Giullie Andrade, graduanda de Ciências de dados e Inteligência
+              Artificial na UFPB.
+            </p>
+            <p className="planner-info-note mt-4">
+              Fique à vontade para entrar em contato ou colaborar com o site! Clique nos ícones
+              disponíveis para ser direcionado ao meu perfil.
+            </p>
+          </div>
+          <SocialLinks links={SOCIAL_LINKS} />
         </div>
       </section>
 
-      <footer className="mt-10 border-t border-border pt-5 text-xs text-muted-foreground">
-        <p>Dados curriculares consultados no SIGAA/UFPB</p>
-        <p className="mt-1">Desenvolvido por Giullie Andrade</p>
+      <section
+        id="painel-ferramenta"
+        role="tabpanel"
+        aria-labelledby="menu-ferramenta"
+        hidden={activeView !== "ferramenta"}
+        tabIndex={0}
+        className="planner-panel"
+      >
+        <header className="planner-header planner-theme">
+          <div className="planner-heading">
+            <div className="planner-title-row">
+              <GraduationCap className="planner-cap" aria-hidden="true" />
+              <h1 className="planner-title">Planejador de grade curricular</h1>
+            </div>
+            <p className="planner-description">
+              Visualize sua trajetória e planeje os próximos passos.
+            </p>
+            <Button
+              className="planner-start"
+              onClick={() => {
+                setStep(0);
+                document.getElementById("planejamento")?.scrollIntoView({ behavior: "smooth" });
+              }}
+            >
+              <ClipboardList className="size-4" aria-hidden="true" />
+              Começar planejamento
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
+          <div className="planner-progress">
+            <p className="planner-progress-title">Seu progresso</p>
+            <p className="planner-progress-count">
+              <strong>{effectiveCompleted.size}</strong> de {courses.length} disciplinas concluídas
+            </p>
+            <Progress value={(doneHours / totalHours) * 100} className="planner-progress-bar" />
+            <div className="planner-progress-hours">
+              <span>Carga horária concluída</span>
+              <span className="tabular-nums">
+                {doneHours}h / {totalHours}h
+              </span>
+            </div>
+          </div>
+        </header>
+
+        <div className="planner-toolbar planner-theme">
+          <div className="planner-course">
+            <GraduationCap className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <p className="min-w-0 text-sm">
+              <span className="planner-course-label">Curso</span>
+              <span className="font-semibold">{activeCourse.name}</span>
+            </p>
+          </div>
+          <div className="planner-toolbar-actions">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="planner-change-course">
+                  Trocar curso
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="w-[calc(100vw-2rem)] max-w-sm"
+                aria-label="Escolher curso"
+              >
+                {COURSE_OPTIONS.map((course) => (
+                  <DropdownMenuItem
+                    key={course.id}
+                    aria-current={course.id === courseId ? "true" : undefined}
+                    className={cn("whitespace-normal", course.id === courseId && "bg-secondary")}
+                    onSelect={() => changeCourse(course.id)}
+                  >
+                    {course.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <label htmlFor="show-electives-flowchart" className="planner-electives">
+              <Switch
+                id="show-electives-flowchart"
+                checked={showElectivesInFlowchart}
+                onCheckedChange={setShowElectivesInFlowchart}
+                aria-label="Mostrar optativas"
+              />
+              <span>Mostrar optativas</span>
+            </label>
+          </div>
+        </div>
+
+        <Flowchart
+          key={courseId}
+          courses={courses}
+          showElectives={showElectivesInFlowchart}
+          layoutKey={courseId + ":" + showElectivesInFlowchart}
+          completed={effectiveCompleted}
+          recommended={recommended}
+          onSelect={setSelected}
+          selectedCode={selected ? normalizeCode(selected.code) : null}
+        />
+
+        <div className="planner-source-note mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+          <ArrowDown className="size-3.5" aria-hidden="true" />
+          Matriz fornecida no projeto ({courses.length} componentes). Confirme sempre a oferta no
+          SIGAA.
+        </div>
+
+        <section id="planejamento" className="planning-section planner-theme mt-10 scroll-mt-6">
+          <ol className="planning-steps" aria-label="Etapas do planejamento">
+            {STEPS.map((label, index) => (
+              <li key={label}>
+                <button
+                  type="button"
+                  onClick={() => setStep(index)}
+                  aria-current={step === index ? "step" : undefined}
+                  disabled={index === 2 && !solution}
+                  className={cn("planning-step", step === index && "planning-step-current")}
+                >
+                  <span className="planning-step-number" aria-hidden="true">
+                    {index < step ? <Check className="size-4" /> : index + 1}
+                  </span>
+                  <span>{label}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+
+          <div className="planning-content">
+            <h2 className="mb-2 text-xl font-bold tracking-tight">{STEPS[step]}</h2>
+            <p className="mb-6 max-w-prose text-sm text-muted-foreground">
+              {step === 0 &&
+                "Marque tudo que você já pagou. Suas marcações ficam salvas neste navegador."}
+              {step === 1 && "Defina a quantidade e a composição exatas da próxima grade."}
+              {step === 2 &&
+                "Veja abaixo sua grade ideal para o próximo semestre. Volte ao fluxograma para melhor visualização!"}
+            </p>
+
+            {step === 0 && (
+              <StepCompleted
+                key={courseId}
+                courses={courses}
+                completedCodes={completedCodes}
+                onToggle={toggle}
+                onTogglePeriod={togglePeriod}
+                onClear={() => setCompletedCodes([])}
+              />
+            )}
+            {step === 1 && (
+              <StepConfig
+                options={options}
+                onChange={(patch) => setOptions((current) => ({ ...current, ...patch }))}
+                inferredPeriod={inferredPeriod}
+                maxPeriod={Math.max(1, ...courses.map((course) => course.period))}
+                availableCourses={available}
+                warning={warning}
+              />
+            )}
+            {step === 2 && solution && (
+              <ResultPanel
+                solution={solution}
+                courses={courses}
+                onPlanB={(code) => run([code])}
+                onEdit={() => setStep(1)}
+                onOpenCourse={setSelected}
+              />
+            )}
+
+            {step < 2 && (
+              <div className="planning-navigation">
+                {step > 0 && (
+                  <Button variant="outline" onClick={() => setStep(step - 1)}>
+                    Voltar
+                  </Button>
+                )}
+                {step === 0 && (
+                  <Button onClick={() => setStep(1)}>
+                    Continuar
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Button>
+                )}
+                {step === 1 && (
+                  <Button className="gap-2" disabled={Boolean(warning)} onClick={() => run()}>
+                    <ClipboardList className="size-4" aria-hidden="true" />
+                    Gerar recomendação
+                  </Button>
+                )}
+                {step === 1 && warning && (
+                  <span className="text-sm text-destructive">{warning}</span>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      </section>
+
+      <footer className="planner-footer planner-theme mt-10 border-t border-border pt-5 text-xs text-muted-foreground">
+        <div>
+          <p>Dados curriculares consultados no SIGAA/UFPB</p>
+          <p className="mt-1">Desenvolvido por Giullie Andrade</p>
+        </div>
       </footer>
 
       <CourseDialog

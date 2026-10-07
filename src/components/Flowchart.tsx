@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type CSSProperties,
 } from "react";
 import { Minus, Plus, Maximize2 } from "lucide-react";
 
@@ -33,7 +34,7 @@ const LEGEND = [
   { label: "Obrigatória disponível", className: "bg-primary" },
   { label: "Optativa obrigatória", className: "bg-elective" },
   { label: "Complementar", className: "bg-complementary" },
-  { label: "Bloqueada", className: "bg-blocked" },
+  { label: "Bloqueada", className: "bg-slate-700" },
 ];
 
 const PATH_LEGEND = [
@@ -49,6 +50,7 @@ const MAX_ZOOM = 1.4;
 const ZOOM_STEP = 0.08;
 const PAN_MARGIN = 100;
 const DRAG_TOLERANCE = 5;
+const TOUCH_SCROLL_LOCK_TOLERANCE = DRAG_TOLERANCE * 2;
 
 interface Props {
   courses: Course[];
@@ -85,14 +87,40 @@ interface ContentSize {
 
 interface DragSession {
   pointerId: number;
+  pointerType: string;
   startX: number;
   startY: number;
   originX: number;
   originY: number;
+  intent: "pending" | "pan" | "scroll";
   moved: boolean;
 }
 
+interface PointerPosition {
+  x: number;
+  y: number;
+}
+
+interface PinchSession {
+  pointerIds: [number, number];
+  startDistance: number;
+  startScale: number;
+  worldX: number;
+  worldY: number;
+}
+
 type PathRelation = "selected" | "ancestor" | "descendant" | "unrelated" | "none";
+type EdgePathLayer = "background" | "foreground";
+
+export function courseRelationStyle(relation: PathRelation): CSSProperties {
+  return relation === "unrelated" ? { filter: "brightness(0.55) saturate(0.5)" } : {};
+}
+
+export function edgePathLayer(relation: PathRelation, hasRelatedPath: boolean): EdgePathLayer {
+  return hasRelatedPath && (relation === "ancestor" || relation === "descendant")
+    ? "foreground"
+    : "background";
+}
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
@@ -172,20 +200,25 @@ export function Flowchart({
   const viewTransformRef = useRef(viewTransform);
   const sizeRef = useRef<ContentSize>({ width: 0, height: 0 });
   const dragSessionRef = useRef<DragSession | null>(null);
+  const touchPointsRef = useRef<Map<number, PointerPosition>>(new Map());
+  const pinchSessionRef = useRef<PinchSession | null>(null);
+  const suppressCourseClickRef = useRef(false);
   const panFrameRef = useRef(0);
   const pendingPanRef = useRef<ViewTransform | null>(null);
   const [paths, setPaths] = useState<EdgePath[]>([]);
   const [size, setSize] = useState<ContentSize>({ width: 0, height: 0 });
 
+  const coursesByKind = useMemo(
+    () => (showElectives ? courses : courses.filter((course) => course.kind === "obrigatoria")),
+    [courses, showElectives],
+  );
+
   const visibleCourses = useMemo(() => {
-    const coursesByKind = showElectives
-      ? courses
-      : courses.filter((course) => course.kind === "obrigatoria");
     if (filter === "todas") return coursesByKind;
     return coursesByKind.filter(
       (course) => courseState(course, completed, recommended).status === filter,
     );
-  }, [courses, showElectives, filter, completed, recommended]);
+  }, [coursesByKind, filter, completed, recommended]);
   const graph = useMemo(() => buildCourseGraph(visibleCourses), [visibleCourses]);
   const activePathCode = hoveredCode ?? focusedCode ?? pinnedCode;
   const relatedPath = useMemo(
@@ -226,16 +259,40 @@ export function Flowchart({
     ];
   }, [visibleCourses]);
 
-  const applyViewTransform = useCallback(
+  const applyLiveViewTransform = useCallback(
     (nextTransform: ViewTransform, contentSize = sizeRef.current) => {
       const viewport = viewportRef.current;
-      if (!viewport || contentSize.width <= 0 || contentSize.height <= 0) return;
+      const inner = innerRef.current;
+      if (!viewport || !inner || contentSize.width <= 0 || contentSize.height <= 0) return null;
       const constrained = constrainViewTransform(
         nextTransform,
         { width: viewport.clientWidth, height: viewport.clientHeight },
         contentSize,
       );
       viewTransformRef.current = constrained;
+      inner.style.transform = `translate3d(${constrained.x}px, ${constrained.y}px, 0) scale(${constrained.scale})`;
+      viewport.setAttribute("data-view-x", String(constrained.x));
+      viewport.setAttribute("data-view-y", String(constrained.y));
+      viewport.setAttribute("data-view-scale", String(constrained.scale));
+      return constrained;
+    },
+    [],
+  );
+
+  const commitViewTransform = useCallback((nextTransform = viewTransformRef.current) => {
+    setViewTransform((current) =>
+      current.x === nextTransform.x &&
+      current.y === nextTransform.y &&
+      current.scale === nextTransform.scale
+        ? current
+        : nextTransform,
+    );
+  }, []);
+
+  const applyViewTransform = useCallback(
+    (nextTransform: ViewTransform, contentSize = sizeRef.current) => {
+      const constrained = applyLiveViewTransform(nextTransform, contentSize);
+      if (!constrained) return;
       setViewTransform((current) =>
         current.x === constrained.x &&
         current.y === constrained.y &&
@@ -244,7 +301,7 @@ export function Flowchart({
           : constrained,
       );
     },
-    [],
+    [applyLiveViewTransform],
   );
 
   const fitToView = useCallback((contentSize = sizeRef.current) => {
@@ -295,74 +352,217 @@ export function Flowchart({
     [zoomAtPoint],
   );
 
-  const handlePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    const target = event.target;
-    if (
-      event.button !== 0 ||
-      !event.isPrimary ||
-      (target instanceof Element &&
-        target.closest("[data-flowchart-interactive], button, a, input, select, textarea"))
-    ) {
-      return;
-    }
-
-    const current = viewTransformRef.current;
-    dragSessionRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      originX: current.x,
-      originY: current.y,
-      moved: false,
-    };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setIsDragging(true);
-  }, []);
-
-  const handlePointerMove = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      const drag = dragSessionRef.current;
-      if (!drag || drag.pointerId !== event.pointerId) return;
-      const deltaX = event.clientX - drag.startX;
-      const deltaY = event.clientY - drag.startY;
-      if (!drag.moved && Math.hypot(deltaX, deltaY) < DRAG_TOLERANCE) return;
-
-      drag.moved = true;
-      event.preventDefault();
-      pendingPanRef.current = {
-        x: drag.originX + deltaX,
-        y: drag.originY + deltaY,
-        scale: viewTransformRef.current.scale,
-      };
+  const queueViewTransform = useCallback(
+    (nextTransform: ViewTransform) => {
+      pendingPanRef.current = nextTransform;
       if (panFrameRef.current) return;
       panFrameRef.current = window.requestAnimationFrame(() => {
         panFrameRef.current = 0;
         const pending = pendingPanRef.current;
         pendingPanRef.current = null;
-        if (pending) applyViewTransform(pending);
+        if (pending) applyLiveViewTransform(pending);
       });
     },
-    [applyViewTransform],
+    [applyLiveViewTransform],
+  );
+
+  const flushPendingTransform = useCallback(() => {
+    if (panFrameRef.current) {
+      window.cancelAnimationFrame(panFrameRef.current);
+      panFrameRef.current = 0;
+    }
+    const pending = pendingPanRef.current;
+    pendingPanRef.current = null;
+    if (pending) applyLiveViewTransform(pending);
+    commitViewTransform();
+  }, [applyLiveViewTransform, commitViewTransform]);
+
+  const handlePointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const target = event.target;
+      const isTouch = event.pointerType === "touch";
+      const courseTarget = target instanceof Element ? target.closest("[data-course-code]") : null;
+      const interactiveTarget =
+        target instanceof Element
+          ? target.closest("[data-flowchart-interactive], button, a, input, select, textarea")
+          : null;
+
+      if (
+        event.button !== 0 ||
+        (!isTouch && !event.isPrimary) ||
+        (!isTouch && interactiveTarget && !courseTarget)
+      ) {
+        return;
+      }
+
+      if (!isTouch || touchPointsRef.current.size === 0) {
+        suppressCourseClickRef.current = false;
+      }
+
+      if (isTouch) {
+        touchPointsRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+        if (touchPointsRef.current.size >= 2) {
+          flushPendingTransform();
+          const [firstEntry, secondEntry] = Array.from(touchPointsRef.current.entries());
+          if (!firstEntry || !secondEntry) return;
+          const [firstId, first] = firstEntry;
+          const [secondId, second] = secondEntry;
+          for (const pointerId of [firstId, secondId]) {
+            if (!event.currentTarget.hasPointerCapture(pointerId)) {
+              event.currentTarget.setPointerCapture(pointerId);
+            }
+          }
+          const bounds = event.currentTarget.getBoundingClientRect();
+          const midpointX = (first.x + second.x) / 2 - bounds.left;
+          const midpointY = (first.y + second.y) / 2 - bounds.top;
+          const current = viewTransformRef.current;
+          pinchSessionRef.current = {
+            pointerIds: [firstId, secondId],
+            startDistance: Math.max(Math.hypot(second.x - first.x, second.y - first.y), 1),
+            startScale: current.scale,
+            worldX: (midpointX - current.x) / current.scale,
+            worldY: (midpointY - current.y) / current.scale,
+          };
+          dragSessionRef.current = null;
+          suppressCourseClickRef.current = true;
+          event.preventDefault();
+          return;
+        }
+      }
+
+      if (!isTouch && !courseTarget) event.currentTarget.setPointerCapture(event.pointerId);
+
+      const current = viewTransformRef.current;
+      dragSessionRef.current = {
+        pointerId: event.pointerId,
+        pointerType: event.pointerType,
+        startX: event.clientX,
+        startY: event.clientY,
+        originX: current.x,
+        originY: current.y,
+        intent: "pending",
+        moved: false,
+      };
+      setIsDragging(!isTouch);
+    },
+    [flushPendingTransform],
+  );
+
+  const handlePointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === "touch" && touchPointsRef.current.has(event.pointerId)) {
+        touchPointsRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      }
+
+      const pinch = pinchSessionRef.current;
+      if (pinch) {
+        const first = touchPointsRef.current.get(pinch.pointerIds[0]);
+        const second = touchPointsRef.current.get(pinch.pointerIds[1]);
+        if (!first || !second) return;
+
+        const bounds = event.currentTarget.getBoundingClientRect();
+        const midpointX = (first.x + second.x) / 2 - bounds.left;
+        const midpointY = (first.y + second.y) / 2 - bounds.top;
+        const distance = Math.hypot(second.x - first.x, second.y - first.y);
+        const nextScale = clamp(
+          pinch.startScale * (distance / pinch.startDistance),
+          MIN_ZOOM,
+          MAX_ZOOM,
+        );
+        suppressCourseClickRef.current = true;
+        event.preventDefault();
+        queueViewTransform({
+          x: midpointX - pinch.worldX * nextScale,
+          y: midpointY - pinch.worldY * nextScale,
+          scale: nextScale,
+        });
+        return;
+      }
+
+      const drag = dragSessionRef.current;
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      const deltaX = event.clientX - drag.startX;
+      const deltaY = event.clientY - drag.startY;
+      if (drag.intent === "scroll") return;
+
+      if (drag.intent === "pending") {
+        if (drag.pointerType === "touch") {
+          const horizontalDistance = Math.abs(deltaX);
+          const verticalDistance = Math.abs(deltaY);
+
+          if (
+            verticalDistance > horizontalDistance &&
+            verticalDistance >= TOUCH_SCROLL_LOCK_TOLERANCE
+          ) {
+            drag.intent = "scroll";
+            drag.moved = true;
+            suppressCourseClickRef.current = true;
+            return;
+          }
+
+          if (horizontalDistance <= verticalDistance || horizontalDistance < DRAG_TOLERANCE) {
+            return;
+          }
+        } else if (Math.hypot(deltaX, deltaY) < DRAG_TOLERANCE) {
+          return;
+        }
+
+        drag.intent = "pan";
+        drag.moved = true;
+        suppressCourseClickRef.current = true;
+      }
+
+      drag.moved = true;
+      if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+      if (drag.pointerType !== "touch") setIsDragging(true);
+      suppressCourseClickRef.current = true;
+      event.preventDefault();
+      queueViewTransform({
+        x: drag.originX + deltaX,
+        y: drag.originY + deltaY,
+        scale: viewTransformRef.current.scale,
+      });
+    },
+    [queueViewTransform],
   );
 
   const finishPointerDrag = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
-      const drag = dragSessionRef.current;
-      if (!drag || drag.pointerId !== event.pointerId) return;
-      if (panFrameRef.current) {
-        window.cancelAnimationFrame(panFrameRef.current);
-        panFrameRef.current = 0;
+      if (event.pointerType === "touch") touchPointsRef.current.delete(event.pointerId);
+
+      const pinch = pinchSessionRef.current;
+      if (pinch?.pointerIds.includes(event.pointerId)) {
+        suppressCourseClickRef.current = true;
+        pinchSessionRef.current = null;
+        dragSessionRef.current = null;
+        flushPendingTransform();
       }
-      const pending = pendingPanRef.current;
-      pendingPanRef.current = null;
-      if (pending) applyViewTransform(pending);
-      dragSessionRef.current = null;
+
+      const drag = dragSessionRef.current;
+      if (drag?.pointerId === event.pointerId) {
+        flushPendingTransform();
+        dragSessionRef.current = null;
+      }
+
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
-      setIsDragging(false);
+      if (event.pointerType !== "touch" || touchPointsRef.current.size === 0) {
+        setIsDragging(false);
+      }
     },
-    [applyViewTransform],
+    [flushPendingTransform],
+  );
+
+  const handleLostPointerCapture = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.target !== event.currentTarget) return;
+      finishPointerDrag(event);
+    },
+    [finishPointerDrag],
   );
 
   useEffect(() => {
@@ -383,6 +583,20 @@ export function Flowchart({
     viewport.addEventListener("wheel", handleWheel, { passive: false });
     return () => viewport.removeEventListener("wheel", handleWheel);
   }, [zoomAtPoint]);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    const preventNativePageZoom = (event: Event) => event.preventDefault();
+
+    viewport.addEventListener("gesturestart", preventNativePageZoom, { passive: false });
+    viewport.addEventListener("gesturechange", preventNativePageZoom, { passive: false });
+    return () => {
+      viewport.removeEventListener("gesturestart", preventNativePageZoom);
+      viewport.removeEventListener("gesturechange", preventNativePageZoom);
+    };
+  }, []);
 
   useEffect(() => {
     if (!pinnedCode) return;
@@ -477,7 +691,7 @@ export function Flowchart({
       viewportObserver.disconnect();
       window.removeEventListener("resize", handleResize);
     };
-  }, [applyViewTransform, fitToView, graph, filter, completed, recommended, layoutKey]);
+  }, [applyViewTransform, fitToView, graph, layoutKey]);
 
   useEffect(
     () => () => {
@@ -485,6 +699,90 @@ export function Flowchart({
     },
     [],
   );
+
+  const renderEdgeLayer = (layer: EdgePathLayer) => {
+    const layerMarkerPrefix = `${markerPrefix}-${layer}`;
+    return (
+      <svg
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute left-0 top-0 overflow-visible",
+          layer === "foreground" ? "z-20" : "z-0",
+        )}
+        width={size.width}
+        height={size.height}
+        key={layer}
+        data-edge-layer={layer}
+      >
+        <defs>
+          <marker
+            id={`${layerMarkerPrefix}-neutral`}
+            viewBox="0 0 8 8"
+            refX="7"
+            refY="4"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto"
+          >
+            <path d="M 0 0 L 8 4 L 0 8 z" fill="#94a3b8" opacity="0.45" />
+          </marker>
+          <marker
+            id={`${layerMarkerPrefix}-ancestor`}
+            viewBox="0 0 8 8"
+            refX="7"
+            refY="4"
+            markerWidth="8"
+            markerHeight="8"
+            orient="auto"
+          >
+            <path d="M 0 0 L 8 4 L 0 8 z" fill="#67e8f9" />
+          </marker>
+          <marker
+            id={`${layerMarkerPrefix}-descendant`}
+            viewBox="0 0 8 8"
+            refX="7"
+            refY="4"
+            markerWidth="8"
+            markerHeight="8"
+            orient="auto"
+          >
+            <path d="M 0 0 L 8 4 L 0 8 z" fill="#34d399" />
+          </marker>
+        </defs>
+
+        {paths.map((path) => {
+          const edgeRelation = relatedPath?.ancestorEdges.has(path.key)
+            ? "ancestor"
+            : relatedPath?.descendantEdges.has(path.key)
+              ? "descendant"
+              : "unrelated";
+          if (edgePathLayer(edgeRelation, Boolean(relatedPath)) !== layer) return null;
+
+          const marker = !relatedPath || edgeRelation === "unrelated" ? "neutral" : edgeRelation;
+          return (
+            <path
+              key={path.key}
+              d={path.d}
+              fill="none"
+              stroke="currentColor"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+              markerEnd={`url(#${layerMarkerPrefix}-${marker})`}
+              data-edge-key={path.key}
+              data-path-relation={relatedPath ? edgeRelation : "none"}
+              className={cn(
+                !relatedPath && "text-slate-400 opacity-30",
+                relatedPath && edgeRelation === "ancestor" && "text-cyan-300 opacity-95",
+                relatedPath && edgeRelation === "descendant" && "text-emerald-400 opacity-95",
+                relatedPath && edgeRelation === "unrelated" && "text-slate-500 opacity-[0.12]",
+              )}
+              strokeWidth={edgeRelation === "unrelated" ? 1.25 : 2.5}
+            />
+          );
+        })}
+      </svg>
+    );
+  };
 
   return (
     <section
@@ -574,14 +872,18 @@ export function Flowchart({
         <div
           ref={viewportRef}
           className={cn(
-            "relative h-[clamp(520px,72vh,800px)] touch-none select-none overflow-hidden",
+            "relative h-[clamp(520px,72vh,800px)] touch-pan-y select-none overflow-hidden",
             isDragging ? "cursor-grabbing" : "cursor-grab",
           )}
+          style={{ touchAction: "pan-y", WebkitTouchCallout: "none" }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={finishPointerDrag}
           onPointerCancel={finishPointerDrag}
-          onLostPointerCapture={finishPointerDrag}
+          onLostPointerCapture={handleLostPointerCapture}
+          onContextMenu={(event) => {
+            if (touchPointsRef.current.size > 0) event.preventDefault();
+          }}
           data-flowchart-viewport
           data-layout-key={layoutKey}
           data-view-x={viewTransform.x}
@@ -591,7 +893,7 @@ export function Flowchart({
         >
           <div
             ref={innerRef}
-            className="absolute left-0 top-0 flex w-max items-start gap-10 will-change-transform"
+            className="absolute left-0 top-0 flex w-max touch-pan-y items-start gap-10 will-change-transform"
             style={{
               transform: `translate3d(${viewTransform.x}px, ${viewTransform.y}px, 0) scale(${viewTransform.scale})`,
               transformOrigin: "0 0",
@@ -602,87 +904,15 @@ export function Flowchart({
             data-canvas-height={size.height}
             data-visible-course-count={visibleCourses.length}
           >
-            <svg
-              aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-0 z-0 overflow-visible"
-              width={size.width}
-              height={size.height}
-            >
-              <defs>
-                <marker
-                  id={`${markerPrefix}-neutral`}
-                  viewBox="0 0 8 8"
-                  refX="7"
-                  refY="4"
-                  markerWidth="7"
-                  markerHeight="7"
-                  orient="auto"
-                >
-                  <path d="M 0 0 L 8 4 L 0 8 z" fill="#94a3b8" opacity="0.45" />
-                </marker>
-                <marker
-                  id={`${markerPrefix}-ancestor`}
-                  viewBox="0 0 8 8"
-                  refX="7"
-                  refY="4"
-                  markerWidth="8"
-                  markerHeight="8"
-                  orient="auto"
-                >
-                  <path d="M 0 0 L 8 4 L 0 8 z" fill="#67e8f9" />
-                </marker>
-                <marker
-                  id={`${markerPrefix}-descendant`}
-                  viewBox="0 0 8 8"
-                  refX="7"
-                  refY="4"
-                  markerWidth="8"
-                  markerHeight="8"
-                  orient="auto"
-                >
-                  <path d="M 0 0 L 8 4 L 0 8 z" fill="#34d399" />
-                </marker>
-              </defs>
-
-              {paths.map((path) => {
-                const edgeRelation = relatedPath?.ancestorEdges.has(path.key)
-                  ? "ancestor"
-                  : relatedPath?.descendantEdges.has(path.key)
-                    ? "descendant"
-                    : "unrelated";
-                const marker =
-                  !relatedPath || edgeRelation === "unrelated" ? "neutral" : edgeRelation;
-                return (
-                  <path
-                    key={path.key}
-                    d={path.d}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    vectorEffect="non-scaling-stroke"
-                    markerEnd={`url(#${markerPrefix}-${marker})`}
-                    data-edge-key={path.key}
-                    data-path-relation={relatedPath ? edgeRelation : "none"}
-                    className={cn(
-                      !relatedPath && "text-slate-400 opacity-30",
-                      relatedPath && edgeRelation === "ancestor" && "text-cyan-300 opacity-95",
-                      relatedPath && edgeRelation === "descendant" && "text-emerald-400 opacity-95",
-                      relatedPath &&
-                        edgeRelation === "unrelated" &&
-                        "text-slate-500 opacity-[0.12]",
-                    )}
-                    strokeWidth={edgeRelation === "unrelated" ? 1.25 : 2.5}
-                  />
-                );
-              })}
-            </svg>
+            {renderEdgeLayer("background")}
+            {relatedPath && renderEdgeLayer("foreground")}
 
             {periods.map((column) => {
               const items = column.courses;
               return (
                 <div
                   key={column.key}
-                  className="relative z-10 w-56 shrink-0"
+                  className="relative w-56 shrink-0"
                   data-flowchart-column
                   data-period={column.period}
                   data-subcolumn-index={column.subcolumnIndex}
@@ -734,7 +964,8 @@ export function Flowchart({
                           onBlur={() =>
                             setFocusedCode((current) => (current === code ? null : current))
                           }
-                          onClick={() => {
+                          onClick={(event) => {
+                            if (event.detail > 0 && suppressCourseClickRef.current) return;
                             if (isMobile && !isPinned) {
                               setPinnedCode(code);
                               return;
@@ -747,13 +978,13 @@ export function Flowchart({
                           data-course-status={state.status}
                           data-path-relation={relation}
                           data-flowchart-interactive
+                          style={courseRelationStyle(relation)}
                           className={cn(
                             "relative z-10 w-full rounded-lg border p-2.5 text-left shadow-sm backdrop-blur-[1px] transition-[opacity,transform,box-shadow,border-color,filter] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-lg focus-visible:z-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--flowchart-background)]",
                             darkCourseVisual(course, state.status),
                             relation === "selected" && "z-30 scale-[1.025] ring-2 ring-white/90",
                             relation === "ancestor" && "z-20 ring-2 ring-cyan-300/90",
                             relation === "descendant" && "z-20 ring-2 ring-emerald-400/90",
-                            relation === "unrelated" && "opacity-[0.35] saturate-50",
                             relation === "none" &&
                               selectedCode === code &&
                               "ring-2 ring-ring ring-offset-2 ring-offset-[var(--flowchart-background)]",
@@ -779,7 +1010,7 @@ export function Flowchart({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border bg-secondary/50 px-4 py-3">
+      <div className="flowchart-legend flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border bg-secondary/50 px-4 py-3">
         {LEGEND.map((item) => (
           <span
             key={item.label}

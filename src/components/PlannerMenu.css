@@ -1,0 +1,141 @@
+/* Segmented menu adapted from the component pasted by the user. */
+.planner-menu {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 394px);
+  margin: 0 auto 1.5rem;
+  padding: 2px;
+  border-radius: 9px;
+  background: #dadadb;
+  color: #252b2b;
+  font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  isolation: isolate;
+}
+
+.planner-menu-indicator {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px) / 3);
+  border: 0.5px solid rgb(0 0 0 / 4%);
+  border-radius: 7px;
+  background: #fff;
+  box-shadow:
+    0 3px 8px rgb(0 0 0 / 12%),
+    0 3px 1px rgb(0 0 0 / 4%);
+  transform: translateX(calc(var(--menu-index) * 100%));
+  transition: transform 200ms ease-out;
+  pointer-events: none;
+}
+
+.planner-menu-tab {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem 0.25rem;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #505055;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: color 200ms ease-out;
+}
+
+.planner-menu-tab[aria-selected="true"] {
+  color: #252b2b;
+  font-weight: 600;
+}
+
+.planner-menu-tab:hover {
+  color: #252b2b;
+}
+
+.planner-menu-tab:focus-visible {
+  outline: 2px solid #17675f;
+  outline-offset: -3px;
+}
+
+.planner-panel[hidden] {
+  display: none;
+}
+
+.planner-info {
+  min-height: 22rem;
+  padding: clamp(1.25rem, 4vw, 3rem);
+  border-radius: 1rem;
+  background: var(--card);
+}
+
+.planner-info h1 {
+  margin-bottom: 1rem;
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.planner-info p {
+  max-width: 65ch;
+  line-height: 1.65;
+}
+
+.planner-guide {
+  display: grid;
+  gap: 1.5rem;
+  margin-block: 2rem;
+  padding-left: 1.5rem;
+  list-style: decimal;
+}
+
+.planner-guide li {
+  padding-left: 0.5rem;
+}
+
+.planner-guide li::marker {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.planner-guide h2 {
+  margin-bottom: 0.375rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.planner-guide p,
+.planner-info-note {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.planner-info-note {
+  margin-bottom: 1.5rem;
+}
+
+.planner-contact-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 1.5rem;
+}
+
+@media (max-width: 479px) {
+  .planner-contact-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .planner-menu-indicator,
+  .planner-menu-tab {
+    transition: none;
+  }
+}

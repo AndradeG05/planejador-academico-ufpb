@@ -157,7 +157,7 @@ export function StepConfig({
       </div>
 
       <Field
-        label="Período atual"
+        label="Qual período você deseja planejar?"
         hint={"Inferido pelo progresso: " + inferredPeriod + "º."}
         value={options.currentPeriod + "º"}
       >
@@ -166,7 +166,7 @@ export function StepConfig({
           min={1}
           max={Math.max(maxPeriod, inferredPeriod)}
           step={1}
-          aria-label="Período atual"
+          aria-label="Qual período você deseja planejar?"
           onValueChange={([value]) => onChange({ currentPeriod: value ?? inferredPeriod })}
         />
       </Field>
