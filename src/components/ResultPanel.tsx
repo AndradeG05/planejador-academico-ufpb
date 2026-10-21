@@ -106,7 +106,7 @@ export function ResultPanel({
 
           <div className="grid gap-3">
             {solution.selected.map((course) => (
-              <article key={course.code} className="rounded-xl border border-black bg-white p-4">
+              <article key={course.code} className="rounded-xl border-2 border-border bg-white p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-[11px] font-medium text-muted-foreground">{course.code}</p>

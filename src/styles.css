@@ -435,16 +435,31 @@ body:has(.academic-planner) {
 
 .planner-change-course {
   min-height: 2.5rem;
-  border-color: #bacbc6;
-  border-radius: 999px;
-  background: #f1f7f4;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   color: var(--planner-teal);
   box-shadow: none;
 }
 
 .planner-change-course:hover {
-  background: #deeee7;
+  background: transparent;
   color: #174b42;
+}
+
+.planner-change-course-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--planner-line);
+  border-radius: 0.375rem;
+  background: #f1f7f4;
+}
+
+.planner-change-course:hover .planner-change-course-icon {
+  background: #deeee7;
 }
 
 .planner-electives {
@@ -472,29 +487,24 @@ body:has(.academic-planner) {
   height: 100%;
   min-height: 4rem;
   padding: 0.875rem 1rem;
-  border: 1px solid var(--planner-line);
-  border-radius: 0.75rem;
-  background: #ffffff;
-  color: var(--planner-ink);
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ocean-text);
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.5;
   text-align: left;
   cursor: pointer;
-  transition:
-    background-color 180ms ease-out,
-    border-color 180ms ease-out;
+  transition: color 180ms ease-out;
 }
 
 .planning-step:hover:not(:disabled) {
-  border-color: #80aaa0;
-  background: #edf5f1;
+  color: var(--ocean-cyan);
 }
 
 .planning-step-current {
-  border-color: #88b8b4;
-  background: #e5f4f2;
-  color: #15564f;
+  color: var(--ocean-cyan);
 }
 
 .planning-step-number {
@@ -517,12 +527,11 @@ body:has(.academic-planner) {
 }
 
 .planning-step:focus-visible {
-  outline-color: var(--planner-teal);
+  outline-color: var(--ocean-cyan);
 }
 
 .planning-step:disabled {
-  color: #66716d;
-  background: #f0f1ed;
+  color: var(--ocean-muted);
   cursor: not-allowed;
 }
 
@@ -570,21 +579,19 @@ body:has(.academic-planner) {
 
 .completed-tools .clear-progress {
   min-height: 2.75rem;
-  border-color: var(--border);
-  background: #ffffff;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   color: var(--muted-foreground);
   box-shadow: none;
 }
 
 .completed-tools .clear-progress:hover {
-  background: #fff0ee;
+  background: transparent;
   color: #984f4b;
 }
 
 .completed-summary {
-  padding: 1rem 1.125rem;
-  border-radius: 0.75rem;
-  background: #eaf7ef;
   color: #216441;
 }
 

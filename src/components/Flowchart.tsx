@@ -863,10 +863,6 @@ export function Flowchart({
               {item.label}
             </span>
           ))}
-          <span className="w-full text-[10px] text-slate-400 sm:ml-auto sm:w-auto">
-            Arraste o fundo para navegar e use a roda para zoom. No celular, toque na disciplina
-            para destacar e novamente para abrir.
-          </span>
         </div>
 
         <div

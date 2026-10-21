@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowDown, ArrowRight, Check, ClipboardList, GraduationCap } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ClipboardList,
+  GraduationCap,
+} from "lucide-react";
 
 import { CourseDialog } from "@/components/CourseDialog";
 import { Flowchart } from "@/components/Flowchart";
@@ -391,6 +398,9 @@ function Index() {
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" className="planner-change-course">
                   Trocar curso
+                  <span className="planner-change-course-icon" aria-hidden="true">
+                    <ChevronDown />
+                  </span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent

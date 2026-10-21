@@ -1,3 +1,9 @@
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -83,7 +89,7 @@ export function StepConfig({
         </div>
       </div>
 
-      <div className="rounded-xl border border-border bg-secondary/20 p-4">
+      <div>
         <div className="flex items-start justify-between gap-4">
           <div>
             <Label htmlFor="electives" className="text-sm font-semibold">
@@ -148,10 +154,7 @@ export function StepConfig({
         )}
       </div>
 
-      <div
-        aria-live="polite"
-        className="rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 text-sm"
-      >
+      <div aria-live="polite" className="text-sm">
         <span className="font-semibold">Resumo: </span>
         <span className="tabular-nums">
           {obligatoryTarget} {obligatoryTarget === 1 ? "obrigatória" : "obrigatórias"} +{" "}
@@ -175,46 +178,54 @@ export function StepConfig({
         />
       </Field>
 
-      <div>
-        <Label className="text-sm font-semibold">Disciplinas a evitar (opcional)</Label>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Clique para excluir da recomendação. Somente disciplinas desbloqueadas aparecem aqui.
-        </p>
-        {availableCourses.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">
-            Nenhuma disciplina desbloqueada com as marcações atuais.
-          </p>
-        ) : (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {availableCourses.map((course) => {
-              const code = normalizeCode(course.code);
-              const excluded = options.excludedCodes.includes(code);
-              return (
-                <button
-                  key={course.code}
-                  type="button"
-                  aria-pressed={excluded}
-                  onClick={() =>
-                    onChange({
-                      excludedCodes: excluded
-                        ? options.excludedCodes.filter((candidateCode) => candidateCode !== code)
-                        : [...options.excludedCodes, code],
-                    })
-                  }
-                  className={cn(
-                    "rounded-full border px-3 py-1.5 text-xs transition-colors",
-                    excluded
-                      ? "border-destructive/40 bg-destructive/10 text-destructive line-through"
-                      : "border-border bg-card text-muted-foreground hover:bg-secondary",
-                  )}
-                >
-                  {course.code} · {readableName(course.name).slice(0, 28)}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      <Accordion type="single" collapsible className="rounded-xl border border-border bg-card px-4">
+        <AccordionItem value="disciplinas-a-evitar" className="border-none">
+          <AccordionTrigger className="text-sm font-semibold">
+            Disciplinas a evitar (opcional)
+          </AccordionTrigger>
+          <AccordionContent>
+            <p className="text-xs text-muted-foreground">
+              Clique para excluir da recomendação. Somente disciplinas desbloqueadas aparecem aqui.
+            </p>
+            {availableCourses.length === 0 ? (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Nenhuma disciplina desbloqueada com as marcações atuais.
+              </p>
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {availableCourses.map((course) => {
+                  const code = normalizeCode(course.code);
+                  const excluded = options.excludedCodes.includes(code);
+                  return (
+                    <button
+                      key={course.code}
+                      type="button"
+                      aria-pressed={excluded}
+                      onClick={() =>
+                        onChange({
+                          excludedCodes: excluded
+                            ? options.excludedCodes.filter(
+                                (candidateCode) => candidateCode !== code,
+                              )
+                            : [...options.excludedCodes, code],
+                        })
+                      }
+                      className={cn(
+                        "rounded-full border px-3 py-1.5 text-xs transition-colors",
+                        excluded
+                          ? "border-destructive/40 bg-destructive/10 text-destructive line-through"
+                          : "border-border bg-card text-muted-foreground hover:bg-secondary",
+                      )}
+                    >
+                      {course.code} · {readableName(course.name).slice(0, 28)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
 
       {warning && (
         <p className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
