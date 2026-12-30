@@ -4,26 +4,35 @@
 
 ### Planejador Acadêmico UFPB
 
-Desenvolvida por Giullie Andrade
+Desenvolvido por Giullie Andrade
 Universidade Federal da Paraíba
 
 ## Acesse o planejador pelo navegador
 
 [Abrir planejador](https://planejador-academico-ufpb.gradelab.workers.dev/)
 
-
 ### Objetivo
 
-Objetivo do projeto é ajudar a visualizar fluxogramas curriculares e planejar, de maneira mais eficiente, o próximo período dos cursos de Ciência de Dados e Inteligência Artificial, Ciência da Computação e Engenharia da Computação.
+O objetivo do projeto é ajudar a visualizar fluxogramas curriculares e planejar, de maneira mais eficiente, o próximo período dos cursos de Ciência de Dados e Inteligência Artificial, Ciência da Computação e Engenharia da Computação.
 
-O projeto tem sua prôpria interface com React, TypeScript e um solucionador próprio baseado em CSP, Branch and Bound e limites calculados por Simplex ,que vai buscar a combinação de disciplinas com maior soma de prioridades dentro da composição definida pelo aluno.
+A interface usa React e TypeScript.
+
+### Como o planejador escolhe as disciplinas
+
+O planejador parte das disciplinas que você já concluiu. Para marcar uma disciplina como concluída, é preciso cumprir os pré-requisitos ou seus equivalentes. Ao marcar um período inteiro, só valem as conclusões registradas antes do clique.
+
+O planejador modela a grade como um problema de satisfação de restrições (CSP). Ele verifica pré-requisitos e equivalências, respeita as exclusões e mantém o número de obrigatórias e optativas que você escolheu.
+
+O Branch and Bound busca a grade que libera mais obrigatórias após a aprovação nas disciplinas sugeridas. Cada nova obrigatória conta uma vez. Em caso de empate, vale a maior soma de prioridades, calculadas com base no tipo de disciplina, no período e no grafo de pré-requisitos.
+
+Para calcular a pontuação máxima de uma grade parcial, o algoritmo preenche as vagas de cada tipo por ordem de prioridade. Assim, descarta combinações inviáveis ou sem chance de superar a melhor grade encontrada.
 
 ## Requisitos
 
-- Node.js 20.19 ou superior, ou Node.js 22.12 ou superior;
+- Use Node.js 22.13 ou mais recente da série 22, ou Node.js 24 em diante. As versões 20.19 e 22.12 atendem apenas a parte das dependências, incluindo o Vite.
 - npm, incluído na instalação do Node.js.
 
-Confira a instalação:
+Confira as versões instaladas.
 
 ```bash
 node --version
@@ -32,23 +41,23 @@ npm --version
 
 ### Como rodar localmente
 
-Abra um terminal na pasta que contém o `package.json` e execute:
+Execute os comandos na pasta que contém o `package.json`.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Então acesse o endereço informado.
+Abra no navegador o endereço que aparece no terminal.
 
-No PowerShell, caso a política do windows bloqueie `npm`, use `npm.cmd`:
+Se a política de execução do Windows bloquear o `npm` no PowerShell, use `npm.cmd`.
 
 ```powershell
 npm.cmd ci
 npm.cmd run dev
 ```
 
-Se aparecer `ENOENT` informando que `package.json` não foi encontrado, o terminal está na pasta errada. Localize o arquivo e entre na pasta correta:
+Se o erro `ENOENT` indicar que o `package.json` não foi encontrado, localize o arquivo e entre na pasta que o contém.
 
 ```powershell
 Get-ChildItem -Path . -Filter package.json -Recurse
@@ -63,7 +72,7 @@ npm run lint
 npm run build
 ```
 
-Para testar o servidor gerado para produção:
+Para testar a versão de produção, gere o build e inicie o servidor.
 
 ```bash
 npm run build
@@ -72,9 +81,9 @@ npm start
 
 ### Observações
 
-O projeto está ainda em desenvolvimento, como as grades curriculares da UFPB passam por ajustes de tempos em tempos, faz sentido revisar a disponibilidade das matérias a cada semestre no site oficial da universidade. A proposta é mais focado em explorar algoritmos e otimização linear como ferramenta de apoio ao planejamento das grades.
+O projeto está em desenvolvimento. As matrizes curriculares da UFPB podem mudar. Confira a oferta de turmas e os horários no SIGAA a cada semestre.
 
-Fiquem a vontade caso queiram implementar mais alguma funcionalidade.
+Fique à vontade para contribuir com novas funcionalidades.
 
 - # EN-US
 
@@ -91,14 +100,24 @@ Federal University of Paraíba
 
 The project's objective is to help visualize curriculum flowcharts and plan, more efficiently, the upcoming semester for the Data Science and Artificial Intelligence, Computer Science, and Computer Engineering programs.
 
-The project has its own interface built with React and TypeScript, along with a custom solver based on CSP, Branch and Bound, and bounds computed via Simplex. The goal is to maximize the sum of priorities among schedules that respect exactly the composition requested by the student.
+The interface uses React and TypeScript.
+
+### How the planner chooses courses
+
+The planner starts with the courses you have already completed. To mark a course as complete, you must meet its prerequisites or their equivalents. When you select an entire semester, the planner checks prerequisites against the courses you previously marked as complete.
+
+The planner models course selection as a constraint satisfaction problem (CSP). It checks prerequisites and equivalencies, excludes courses you want to avoid, and matches the number of required courses and electives you choose.
+
+Branch and bound searches for the schedule that unlocks the most required courses if you pass all the suggested courses. Each newly available course counts once. The highest total priority score breaks ties. Scores reflect the course type, its recommended semester and its position in the prerequisite graph.
+
+To find the maximum score for a partial schedule, the algorithm fills the remaining slots in each category in priority order. It skips combinations that are infeasible or cannot improve on the best schedule found so far.
 
 ### Requirements
 
-- Node.js 20.19 or higher, or Node.js 22.12 or higher;
+- Use Node.js 22.13 or later in the 22.x series, or Node.js 24 or later. Versions 20.19 and 22.12 meet only some dependency requirements, including Vite's.
 - npm, included with the Node.js installation.
 
-Check the installation:
+Check the installed versions.
 
 ```bash
 node --version
@@ -107,23 +126,23 @@ npm --version
 
 ## Running locally
 
-Open a terminal in the folder containing `package.json` and run:
+Run these commands in the folder that contains `package.json`.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Then open the address shown in the output.
+In your browser, open the URL shown in the terminal.
 
-On PowerShell, if Windows execution policy blocks `npm`, use `npm.cmd`:
+If the Windows execution policy blocks `npm` in PowerShell, use `npm.cmd`.
 
 ```powershell
 npm.cmd ci
 npm.cmd run dev
 ```
 
-If you see an `ENOENT` error saying `package.json` was not found, the terminal is in the wrong folder. Locate the file and move to the correct folder:
+If `ENOENT` says it cannot find `package.json`, locate the file and switch to its folder.
 
 ```powershell
 Get-ChildItem -Path . -Filter package.json -Recurse
@@ -137,7 +156,8 @@ npm run typecheck
 npm run lint
 npm run build
 ```
-To test the production server build:
+
+Run these commands to test the production server.
 
 ```bash
 npm run build
@@ -146,6 +166,6 @@ npm start
 
 ### Notes
 
-The project is still under development. Since UFPB's curricula undergo periodic adjustments, it makes sense to review course availability each semester on the university's official website. The focus of this project is exploring algorithms and linear optimization as a support tool for curriculum planning.
+The project is under development. UFPB may update its curricula. Check course offerings and class times in SIGAA each semester.
 
-Feel free to implement additional features!
+Contributions are welcome.
