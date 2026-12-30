@@ -22,6 +22,14 @@ node_modules/.vite/
 !.env.example
 coverage
 
+# Importação de histórico mantida apenas no ambiente local
+/src/components/ImportTranscriptDialog.tsx
+/src/components/TranscriptReview.tsx
+/src/lib/extract-pdf-text.ts
+/src/lib/read-transcript-pdf.ts
+/src/lib/transcript-parser.ts
+/tests/transcript-import.test.cjs
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars
