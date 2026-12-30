@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Planejador Acadêmico — sistema de design acadêmico.
+ * Sistema de design do Planejador Acadêmico.
  * Fundo quase branco, texto azul-marinho, indigo para acoes,
  * terracota apenas como destaque de recomendacao.
  */
@@ -188,43 +188,39 @@
 
 body:has(.academic-planner) {
   background-color: #061225;
-  background-image: url("/images/figma-ocean.svg");
-  background-repeat: no-repeat;
-  background-position: center top;
-  background-size: max(100%, 965px) auto;
 }
 
 .academic-planner .planner-source-note {
   color: var(--ocean-text);
 }
 
-/* Original decorative assets exported from FigJam Page 1, nodes 1:271 and 1:259. */
 .academic-planner {
   position: relative;
   isolation: isolate;
+  overflow-x: clip;
 }
 
-.academic-planner .planner-header::after {
-  content: "";
+/* A crista da onda original fica entre o título e a linha do curso. */
+.planner-ocean {
+  --ocean-width: max(106vw, 965px);
   position: absolute;
   z-index: -1;
-  bottom: -5rem;
-  right: 1rem;
-  width: 180px;
-  height: 133px;
-  background: url("/images/figma-fish.svg") center / contain no-repeat;
+  width: var(--ocean-width);
+  aspect-ratio: 965 / 534;
+  left: calc(50% - var(--ocean-width) / 2);
+  top: calc(-0.19 * var(--ocean-width) - 1.75rem);
+  background: url("/images/figma-ocean.svg") center / contain no-repeat;
+  /* O degradê termina acima da primeira onda, na parte escura do SVG. */
+  mask-image: linear-gradient(transparent, #000 22%);
   pointer-events: none;
 }
 
 .academic-planner .planner-header {
-  position: relative;
   --planner-ink: var(--ocean-text);
-  --planner-quiet: var(--ocean-muted);
+  --planner-quiet: #c5d9ec;
   --planner-teal: var(--ocean-cyan);
   --planner-line: var(--ocean-border);
-  padding: 1.5rem;
-  border-radius: 1rem;
-  background: rgb(6 18 37 / 94%);
+  --ring: var(--ocean-cyan);
 }
 
 .academic-planner .planner-header .planner-start {
@@ -292,11 +288,12 @@ body:has(.academic-planner) {
 }
 
 .planner-header {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(17rem, 1fr);
   align-items: center;
   gap: 2.5rem;
-  margin-bottom: 2.5rem;
+  margin-bottom: max(3.5rem, 4.25vw);
   padding: 1.5rem 0 2rem;
   color: var(--planner-ink);
 }
@@ -334,7 +331,6 @@ body:has(.academic-planner) {
 
 .planner-header .planner-start {
   min-height: 3rem;
-  margin-top: 1.5rem;
   padding-inline: 1.25rem;
   border-radius: 999px;
   background: var(--planner-ink);
@@ -398,78 +394,88 @@ body:has(.academic-planner) {
 }
 
 .planner-toolbar {
+  position: relative;
+  --primary: var(--ocean-ground);
+  --input: #285879;
+  --ring: var(--ocean-ground);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 0.75rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--planner-line);
-  border-radius: 1rem;
-  background: #ffffff;
-  color: var(--planner-ink);
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+  color: var(--ocean-ground);
 }
 
 .planner-course {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
   min-width: 0;
-  flex: 1 1 20rem;
+  text-align: left;
+  cursor: pointer;
 }
 
 .planner-course-label {
   display: block;
-  margin-bottom: 0.125rem;
-  color: var(--planner-quiet);
+  margin-bottom: 0.25rem;
+  color: var(--ocean-surface);
   font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
-.planner-toolbar-actions {
+.planner-course-name {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 1rem;
+  gap: 0.625rem;
+  font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(1.125rem, 1.65vw, 1.375rem);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 
-.planner-change-course {
-  min-height: 2.5rem;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: var(--planner-teal);
-  box-shadow: none;
+.planner-course-name svg {
+  flex: none;
+  transition: transform 180ms ease-out;
 }
 
-.planner-change-course:hover {
-  background: transparent;
-  color: #174b42;
+.planner-course[data-state="open"] svg {
+  transform: rotate(180deg);
 }
 
-.planner-change-course-icon {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border: 1px solid var(--planner-line);
-  border-radius: 0.375rem;
-  background: #f1f7f4;
-}
-
-.planner-change-course:hover .planner-change-course-icon {
-  background: #deeee7;
+.planner-course:focus-visible {
+  outline: 2px solid var(--ocean-ground);
+  outline-offset: 4px;
 }
 
 .planner-electives {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 2.5rem;
+  gap: 0.75rem;
+  min-height: 2.75rem;
   cursor: pointer;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 500;
+}
+
+@media (max-width: 639px) {
+  .planner-ocean {
+    --ocean-width: 1750px;
+    top: calc(-0.19 * var(--ocean-width) - 1.25rem);
+  }
+
+  .planner-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .planner-course-name,
+  .planner-electives {
+    justify-content: space-between;
+  }
 }
 
 .planning-steps {
@@ -676,17 +682,24 @@ body:has(.academic-planner) {
   border-color: #c0dfd9;
 }
 
-.course-choice:hover {
+.course-choice:disabled {
+  background: #f6f8fa;
+  border-color: #e1e6ec;
+  color: #465972;
+  cursor: not-allowed;
+}
+
+.course-choice:enabled:hover {
   border-color: #7297cc;
   background: #edf3fc;
 }
 
-.course-choice[data-kind="optativa_obrigatoria"]:hover {
+.course-choice[data-kind="optativa_obrigatoria"]:enabled:hover {
   border-color: #a881cd;
   background: #f1e9fb;
 }
 
-.course-choice[data-kind="complementar"]:hover {
+.course-choice[data-kind="complementar"]:enabled:hover {
   border-color: #65b0a4;
   background: #e2f5f2;
 }
@@ -856,10 +869,6 @@ body:has(.academic-planner) {
     border-left: none;
   }
 
-  .planner-toolbar {
-    padding: 1rem;
-  }
-
   .planning-content {
     padding: 1.25rem;
   }
@@ -878,10 +887,6 @@ body:has(.academic-planner) {
 }
 
 @media (max-width: 399px) {
-  .planner-header {
-    padding: 0.75rem 0 1rem;
-  }
-
   .planner-title-row {
     gap: 0.5rem;
   }
@@ -906,6 +911,7 @@ body:has(.academic-planner) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .planner-course-name svg,
   .planning-step,
   .course-choice,
   .course-checkmark,

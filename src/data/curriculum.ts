@@ -1,6 +1,20 @@
 import type { Course } from "@/lib/curriculum";
 
-// Matriz fornecida no projeto (arquivo cdia_curriculum.csv). Nao e documento oficial.
+// Estrutura curricular 0012020 do Bacharelado em Ciência de Dados e Inteligência Artificial (CI/UFPB).
+export const CDIA_CURRICULUM_INFO = {
+  university: "Universidade Federal da Paraíba",
+  course: "Ciência de Dados e Inteligência Artificial",
+  curriculumCode: "0012020",
+  effectiveFrom: "2020.1",
+  recommendedPeriods: 8,
+  minimumTotalHours: 3000,
+  minimumElectiveHours: 360,
+  minimumFlexibleHours: 150,
+  officialSource: "https://sigaa.ufpb.br/sigaa/public/curso/portal.jsf",
+  dataNotes:
+    "Matriz 0012020 (2020.1): 2490h obrigatórias (incluindo Estágio e TCC), 360h optativas mínimas e 150h complementares/flexíveis.",
+} as const;
+
 export const CURRICULUM: Course[] = [
   {
     code: "GDCOC0081",

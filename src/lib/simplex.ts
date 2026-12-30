@@ -2,7 +2,7 @@ const TOLERANCE = 1e-9;
 const MAX_ITERATIONS = 10000;
 
 export interface LPResult {
-  status: "optimal" | "unbounded" | "infeasible";
+  status: "optimal" | "unbounded" | "infeasible" | "iteration_limit";
   objectiveValue: number;
   solution: number[];
   iterations: number;
@@ -56,16 +56,16 @@ export function solveLpRelaxation(c: number[], A: number[][], b: number[]): LPRe
         iterations,
       };
     }
-    pivot(tableau, pivotRow, pivotCol);
-    iterations += 1;
     if (iterations >= MAX_ITERATIONS) {
       return {
-        status: "optimal",
+        status: "iteration_limit",
         objectiveValue: objectiveValueOf(tableau),
         solution: extractSolution(tableau, numVariables, numConstraints),
         iterations,
       };
     }
+    pivot(tableau, pivotRow, pivotCol);
+    iterations += 1;
   }
 }
 

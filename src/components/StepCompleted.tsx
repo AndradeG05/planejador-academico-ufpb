@@ -1,12 +1,5 @@
-import {
-  startTransition,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
-import { Search, Trash2 } from "lucide-react";
+import { useId, useMemo, useRef, useState } from "react";
+import { ArrowRight, Lock, Search, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,128 +15,73 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { KIND_LABELS, normalizeCode, readableName, type Course } from "@/lib/curriculum";
+import {
+  KIND_LABELS,
+  normalizeCode,
+  readableName,
+  type Course,
+  type DegreeProgress,
+} from "@/lib/curriculum";
+import { useCourseGroupScrollMotion } from "@/hooks/use-scroll-motion";
+import { changeCompleted, missingPrerequisites } from "@/lib/prerequisites";
 import { cn } from "@/lib/utils";
 
 interface Props {
+  active: boolean;
   courses: Course[];
   completedCodes: string[];
-  onToggle: (code: string) => void;
-  onTogglePeriod: (period: number, select: boolean) => void;
+  completedCount: number;
+  totalCount: number;
+  effectiveCompleted: Set<string>;
+  progress: DegreeProgress;
+  warning: string | null;
+  onChange: (next: string[]) => void;
   onClear: () => void;
-}
-
-const COURSE_TAP_TOLERANCE = 12;
-
-interface CourseTouchSession {
-  code: string;
-  startX: number;
-  startY: number;
-  moved: boolean;
+  onContinue: () => void;
 }
 
 export function StepCompleted({
+  active,
   courses,
   completedCodes,
-  onToggle,
-  onTogglePeriod,
+  completedCount,
+  totalCount,
+  effectiveCompleted,
+  progress,
+  warning,
+  onChange,
   onClear,
+  onContinue,
 }: Props) {
   const [query, setQuery] = useState("");
-  const [optimisticCompletedCodes, setOptimisticCompletedCodes] = useState(completedCodes);
-  const courseTouchSessionsRef = useRef<Map<number, CourseTouchSession>>(new Map());
-  const lastTouchSelectionRef = useRef<{ code: string; timestamp: number } | null>(null);
-  const completed = useMemo(
-    () => new Set(optimisticCompletedCodes.map(normalizeCode)),
-    [optimisticCompletedCodes],
-  );
-
-  useEffect(() => setOptimisticCompletedCodes(completedCodes), [completedCodes]);
-
-  const toggleCourse = (code: string) => {
-    const normalized = normalizeCode(code);
-    setOptimisticCompletedCodes((current) =>
-      current.includes(normalized)
-        ? current.filter((candidateCode) => candidateCode !== normalized)
-        : [...current, normalized],
-    );
-    startTransition(() => onToggle(code));
-  };
-
-  const handleCoursePointerDown = (event: ReactPointerEvent<HTMLButtonElement>, code: string) => {
-    if (event.pointerType !== "touch") {
-      lastTouchSelectionRef.current = null;
+  const warningId = useId();
+  const listRef = useRef<HTMLDivElement>(null);
+  useCourseGroupScrollMotion(listRef, active && !query.trim());
+  const [error, setError] = useState<{ period: number; message: string } | null>(null);
+  const completed = new Set(completedCodes);
+  const names = new Map(courses.map((c) => [normalizeCode(c.code), readableName(c.name)]));
+  const change = (codes: string[], select: boolean, period: number) => {
+    const result = changeCompleted(courses, completedCodes, codes, select);
+    if (typeof result === "string") {
+      setError({ period, message: result });
       return;
     }
-    courseTouchSessionsRef.current.set(event.pointerId, {
-      code,
-      startX: event.clientX,
-      startY: event.clientY,
-      moved: false,
-    });
+    setError(null);
+    onChange(result);
   };
-
-  const handleCoursePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    const session = courseTouchSessionsRef.current.get(event.pointerId);
-    if (!session || session.moved) return;
-    session.moved =
-      Math.hypot(event.clientX - session.startX, event.clientY - session.startY) >=
-      COURSE_TAP_TOLERANCE;
-  };
-
-  const handleCoursePointerUp = (event: ReactPointerEvent<HTMLButtonElement>, code: string) => {
-    if (event.pointerType !== "touch") return;
-    const session = courseTouchSessionsRef.current.get(event.pointerId);
-    courseTouchSessionsRef.current.delete(event.pointerId);
-    if (!session || session.code !== code) return;
-
-    lastTouchSelectionRef.current = { code, timestamp: Date.now() };
-    if (!session.moved) toggleCourse(code);
-  };
-
-  const handleCoursePointerCancel = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    courseTouchSessionsRef.current.delete(event.pointerId);
-  };
-
-  const handleCourseClick = (code: string) => {
-    const lastTouchSelection = lastTouchSelectionRef.current;
-    if (lastTouchSelection?.code === code && Date.now() - lastTouchSelection.timestamp < 1000) {
-      lastTouchSelectionRef.current = null;
-      return;
-    }
-    toggleCourse(code);
-  };
-
-  const togglePeriod = (period: number, select: boolean, periodCourses: Course[]) => {
-    const periodCodes = new Set(periodCourses.map((course) => normalizeCode(course.code)));
-    setOptimisticCompletedCodes((current) => {
-      const next = new Set(current.map(normalizeCode));
-      for (const code of periodCodes) {
-        if (select) next.add(code);
-        else next.delete(code);
-      }
-      return Array.from(next);
-    });
-    startTransition(() => onTogglePeriod(period, select));
-  };
-
-  const clearCompleted = () => {
-    setOptimisticCompletedCodes([]);
-    startTransition(onClear);
-  };
-
-  const totalHours = courses.reduce((sum, c) => sum + c.hours, 0);
-  const doneHours = courses
-    .filter((c) => completed.has(normalizeCode(c.code)))
-    .reduce((sum, c) => sum + c.hours, 0);
-
   const groups = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase("pt-BR");
+    const normalize = (s: string) =>
+      s
+        .normalize("NFD")
+        .replace(/\p{Diacritic}/gu, "")
+        .toLocaleLowerCase("pt-BR")
+        .trim();
+    const normalizedQuery = normalize(query);
     const filtered = courses.filter(
       (course) =>
         !normalizedQuery ||
         course.code.toLocaleLowerCase("pt-BR").includes(normalizedQuery) ||
-        course.name.toLocaleLowerCase("pt-BR").includes(normalizedQuery),
+        normalize(course.name).includes(normalizedQuery),
     );
     const map = new Map<number, Course[]>();
     for (const course of filtered)
@@ -155,6 +93,19 @@ export function StepCompleted({
     }));
   }, [courses, query]);
 
+  const continueButton = (
+    <Button
+      type="button"
+      className="min-h-11"
+      disabled={Boolean(warning)}
+      aria-describedby={warning ? warningId : undefined}
+      onClick={onContinue}
+    >
+      Continuar
+      <ArrowRight className="size-4" aria-hidden="true" />
+    </Button>
+  );
+
   return (
     <div className="completed-step space-y-6">
       <div className="completed-tools">
@@ -165,7 +116,10 @@ export function StepCompleted({
           />
           <Input
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setError(null);
+              setQuery(event.target.value);
+            }}
             placeholder="Buscar por código ou nome"
             aria-label="Buscar disciplina"
             className="course-search pl-9"
@@ -187,30 +141,50 @@ export function StepCompleted({
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              <AlertDialogAction onClick={clearCompleted}>Limpar</AlertDialogAction>
+              <AlertDialogAction
+                onClick={() => {
+                  setError(null);
+                  onClear();
+                }}
+              >
+                Limpar
+              </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
       </div>
 
-      <div className="completed-summary">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="font-medium">
-            {completed.size} de {courses.length} disciplinas concluídas
-          </span>
-          <span className="tabular-nums">
-            {doneHours}h de {totalHours}h
-          </span>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="completed-summary min-w-0 flex-1 basis-56">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="font-medium">
+              {completedCount} de {totalCount} disciplinas concluídas
+            </span>
+            <span className="tabular-nums">
+              {progress.integralizedHours}h de {progress.minimumTotalHours}h
+            </span>
+          </div>
+          <Progress value={progress.percent} className="completed-progress mt-3 h-1.5" />
         </div>
-        <Progress
-          value={(doneHours / totalHours) * 100}
-          className="completed-progress mt-3 h-1.5"
-        />
+        {continueButton}
+        {warning && (
+          <p id={warningId} role="alert" className="basis-full text-sm text-destructive">
+            {warning}
+          </p>
+        )}
       </div>
 
-      <div className="course-groups">
+      <div className="course-groups" ref={listRef}>
         {groups.map((group) => {
-          const allSelected = group.items.every((c) => completed.has(normalizeCode(c.code)));
+          const marked = group.items.filter((c) => completed.has(normalizeCode(c.code)));
+          const eligible = group.items.filter(
+            (c) =>
+              !effectiveCompleted.has(normalizeCode(c.code)) &&
+              !missingPrerequisites(c, effectiveCompleted).length,
+          );
+          const remove = !eligible.length && marked.length > 0;
+          const periodCodes = (remove ? marked : eligible).map((c) => c.code);
+          const partial = eligible.length + marked.length < group.items.length;
           return (
             <div key={group.period} className="course-group">
               <div className="course-group-heading">
@@ -219,42 +193,81 @@ export function StepCompleted({
                     {group.period === 0 ? "Optativas e complementares" : `${group.period}º período`}
                   </h4>
                   <span className="course-period-count">
-                    {group.items.filter((c) => completed.has(normalizeCode(c.code))).length}/
-                    {group.items.length} concluídas
+                    {marked.length}/{group.items.length} concluídas
                   </span>
                 </div>
                 <Button
                   variant="ghost"
                   size="sm"
                   className="mark-period touch-pan-y"
-                  onClick={() => togglePeriod(group.period, !allSelected, group.items)}
+                  disabled={!periodCodes.length}
+                  onClick={() => change(periodCodes, !remove, group.period)}
                 >
-                  {allSelected ? "Desmarcar período" : "Marcar período inteiro"}
+                  {remove
+                    ? query.trim()
+                      ? "Desmarcar visíveis"
+                      : "Desmarcar período"
+                    : partial
+                      ? "Marcar disponíveis"
+                      : query.trim()
+                        ? "Marcar visíveis"
+                        : "Marcar período inteiro"}
                 </Button>
               </div>
+              {error?.period === group.period && (
+                <p role="alert" className="mb-3 text-sm text-destructive">
+                  {error.message}
+                </p>
+              )}
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {group.items.map((course) => {
-                  const isDone = completed.has(normalizeCode(course.code));
+                  const code = normalizeCode(course.code);
+                  const isDone = completed.has(code);
+                  const equivalent = !isDone && effectiveCompleted.has(code);
+                  const missing = missingPrerequisites(course, effectiveCompleted);
+                  const locked = !isDone && (equivalent || missing.length > 0);
                   return (
                     <button
                       key={course.code}
                       type="button"
                       aria-pressed={isDone}
+                      disabled={locked}
                       data-kind={course.kind}
-                      onPointerDown={(event) => handleCoursePointerDown(event, course.code)}
-                      onPointerMove={handleCoursePointerMove}
-                      onPointerUp={(event) => handleCoursePointerUp(event, course.code)}
-                      onPointerCancel={handleCoursePointerCancel}
-                      onClick={() => handleCourseClick(course.code)}
+                      onClick={() => change([code], !isDone, group.period)}
                       className={cn(
                         "course-choice touch-pan-y",
                         isDone && "course-choice-completed",
                       )}
                     >
-                      <span className="course-checkmark" aria-hidden="true" />
+                      {locked ? (
+                        <Lock
+                          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <span className="course-checkmark" aria-hidden="true" />
+                      )}
                       <span className="course-choice-content">
                         <span className="course-choice-code">{course.code}</span>
                         <span className="course-choice-name">{readableName(course.name)}</span>
+                        {equivalent ? (
+                          <span className="mb-3 text-xs text-muted-foreground">
+                            Cumprida por equivalência
+                          </span>
+                        ) : (
+                          missing.length > 0 && (
+                            <span className="mb-3 text-xs text-muted-foreground">
+                              <span className="block font-semibold">Falta concluir</span>
+                              <span className="mt-1 grid gap-1">
+                                {missing.map((prerequisite) => (
+                                  <span key={prerequisite} className="ml-3 list-item list-disc">
+                                    {names.get(normalizeCode(prerequisite)) ?? prerequisite}
+                                  </span>
+                                ))}
+                              </span>
+                            </span>
+                          )
+                        )}
                         <span className="course-choice-meta">
                           <span className="course-kind">
                             {KIND_LABELS[course.kind] ?? course.kind}
@@ -274,6 +287,11 @@ export function StepCompleted({
             Nenhuma disciplina encontrada para “{query}”.
           </p>
         )}
+      </div>
+
+      <div className="planning-navigation">
+        {continueButton}
+        {warning && <p className="text-sm text-destructive">{warning}</p>}
       </div>
     </div>
   );

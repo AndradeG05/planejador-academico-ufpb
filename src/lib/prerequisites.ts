@@ -1,4 +1,10 @@
-import { normalizeCode, type Course } from "./curriculum";
+import {
+  distinctCourses,
+  equivalenceGroups,
+  normalizeCode,
+  readableName,
+  type Course,
+} from "./curriculum";
 
 export interface UnlockStats {
   directUnlocks: number;
@@ -24,22 +30,6 @@ function periodOf(course: Course): number {
   return course.period && course.period > 0 ? course.period : 999;
 }
 
-function equivalenceMap(courses: Course[]): Map<string, Set<string>> {
-  const map = new Map<string, Set<string>>();
-  for (const course of courses) {
-    const codes = new Set<string>([
-      normalizeCode(course.code),
-      ...course.equivalences.map(normalizeCode).filter(Boolean),
-    ]);
-    for (const code of codes) {
-      const existing = map.get(code) ?? new Set<string>();
-      codes.forEach((c) => existing.add(c));
-      map.set(code, existing);
-    }
-  }
-  return map;
-}
-
 /** Codigos marcados pelo aluno, normalizados. */
 export function baseCompletedCodes(courses: Course[], markedCodes: Iterable<string>): Set<string> {
   const completed = new Set<string>();
@@ -54,24 +44,11 @@ export function baseCompletedCodes(courses: Course[], markedCodes: Iterable<stri
 export function expandCompletedByEquivalence(
   courses: Course[],
   completedCodes: Iterable<string>,
+  groups = equivalenceGroups(courses),
 ): Set<string> {
-  const expanded = new Set<string>();
-  for (const code of completedCodes) {
-    const normalized = normalizeCode(code);
-    if (normalized) expanded.add(normalized);
-  }
-  const map = equivalenceMap(courses);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const code of Array.from(expanded)) {
-      for (const related of map.get(code) ?? []) {
-        if (!expanded.has(related)) {
-          expanded.add(related);
-          changed = true;
-        }
-      }
-    }
+  const expanded = baseCompletedCodes(courses, completedCodes);
+  for (const code of expanded) {
+    groups.get(code)?.forEach((member) => expanded.add(member));
   }
   return expanded;
 }
@@ -94,10 +71,84 @@ export function isUnlocked(course: Course, completed: Set<string>): boolean {
   return missingPrerequisites(course, completed).length === 0;
 }
 
+/** Valida o que foi marcado. Uma equivalência satisfaz requisitos sem criar outra matrícula. */
+export function historyWarning(
+  courses: Course[],
+  marked: ReadonlySet<string>,
+  effective = expandCompletedByEquivalence(courses, marked),
+): string | null {
+  const pending = courses.find(
+    (course) => marked.has(normalizeCode(course.code)) && !isUnlocked(course, effective),
+  );
+  if (!pending) return null;
+  const missing = missingPrerequisites(pending, effective).map((code) => {
+    const item = courses.find((course) => normalizeCode(course.code) === normalizeCode(code));
+    return item ? `${readableName(item.name)} (${code})` : code;
+  });
+  return `${readableName(pending.name)} (${pending.code}) exige ${missing.join(", ")}. Confira as disciplinas concluídas antes de avançar.`;
+}
+
+/** Valida o semestre atual com os créditos reais antes de simular o próximo. */
+export function planningHistory(
+  courses: Course[],
+  completedCodes: Iterable<string>,
+  inProgressCodes: string[] = [],
+) {
+  const groups = equivalenceGroups(courses);
+  const marked = baseCompletedCodes(courses, completedCodes);
+  const completed = expandCompletedByEquivalence(courses, marked, groups);
+  const requested = baseCompletedCodes(courses, inProgressCodes);
+  const inProgress = distinctCourses(
+    courses.filter((course) => {
+      const code = normalizeCode(course.code);
+      return requested.has(code) && !completed.has(code);
+    }),
+    groups,
+  );
+  const simulated = new Set(inProgress.map((course) => normalizeCode(course.code)));
+  const historyError =
+    historyWarning(courses, marked, completed) ?? historyWarning(courses, simulated, completed);
+  const effective =
+    !historyError && simulated.size
+      ? expandCompletedByEquivalence(courses, [...marked, ...simulated], groups)
+      : completed;
+  return { groups, completed, effective, inProgress, historyError };
+}
+
 export function availableCourses(courses: Course[], completed: Set<string>): Course[] {
   return courses.filter(
     (course) => !completed.has(normalizeCode(course.code)) && isUnlocked(course, completed),
   );
+}
+
+/** Cada marcação em lote usa o histórico anterior ao clique. Uma remoção é atômica. */
+export function changeCompleted(
+  courses: Course[],
+  current: string[],
+  codes: string[],
+  select: boolean,
+): string[] | string {
+  const groups = equivalenceGroups(courses);
+  const before = expandCompletedByEquivalence(courses, current, groups);
+  const next = baseCompletedCodes(courses, current);
+  if (select) {
+    const requested = new Set(codes.map(normalizeCode));
+    const eligible = availableCourses(courses, before).filter((item) =>
+      requested.has(normalizeCode(item.code)),
+    );
+    for (const item of distinctCourses(eligible, groups)) next.add(normalizeCode(item.code));
+  } else {
+    for (const code of codes) next.delete(normalizeCode(code));
+    const after = expandCompletedByEquivalence(courses, next, groups);
+    for (const item of courses) {
+      if (!next.has(normalizeCode(item.code))) continue;
+      const lost = missingPrerequisites(item, after).filter((p) => before.has(normalizeCode(p)));
+      if (lost.length) {
+        return `Desmarque primeiro ${readableName(item.name)} (${item.code}). A disciplina exige ${lost.join(", ")}.`;
+      }
+    }
+  }
+  return [...next];
 }
 
 export function blockedCourses(
@@ -238,6 +289,15 @@ export function getDescendants(
   return traverseGraph(selectedCode, graph.successors, courseGraphEdgeKey).codes;
 }
 
+export function getDependentCourses(courses: readonly Course[], courseCode: string): Course[] {
+  const target = normalizeCode(courseCode);
+  return courses
+    .filter((candidate) =>
+      candidate.prerequisites.some((prerequisite) => normalizeCode(prerequisite) === target),
+    )
+    .sort((a, b) => periodOf(a) - periodOf(b) || a.code.localeCompare(b.code));
+}
+
 export function getRelatedPath(
   courseCode: string,
   source: CourseGraph | readonly Course[],
@@ -345,8 +405,12 @@ export function recommendationReason(course: Course, c: PriorityBreakdown): stri
   const reasons: string[] = [];
   if (c.obrigatoria) reasons.push("disciplina obrigatória");
   if (c.pendentePeriodoAnterior) reasons.push("pendente de período anterior");
-  if (c.disciplinasFuturasDestravadas)
-    reasons.push(`destrava ${c.disciplinasFuturasDestravadas / 100} disciplina(s) futura(s)`);
+  if (c.disciplinasFuturasDestravadas) {
+    const count = c.disciplinasFuturasDestravadas / 100;
+    reasons.push(
+      `faz parte da cadeia de pré-requisitos de ${count} ${count === 1 ? "obrigatória" : "obrigatórias"}`,
+    );
+  }
   if (c.preRequisitoDiretoAvancado) reasons.push("pré-requisito direto de disciplina avançada");
   if (c.gargalo) reasons.push("gargalo na cadeia curricular");
   if (c.periodoAtual) reasons.push("está no período recomendado atual");
@@ -355,6 +419,6 @@ export function recommendationReason(course: Course, c: PriorityBreakdown): stri
     reasons.push("ajuda a completar optativas obrigatórias");
   if (course.kind === "complementar") reasons.push("preenche atividades complementares");
   return reasons.length
-    ? reasons.join("; ")
+    ? reasons.join(", ")
     : "selecionada pela melhor combinação de prioridade e restrições";
 }

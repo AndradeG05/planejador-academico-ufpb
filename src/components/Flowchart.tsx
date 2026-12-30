@@ -7,20 +7,26 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
-  type CSSProperties,
 } from "react";
 import { Minus, Plus, Maximize2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { usePrerequisiteMotion } from "@/hooks/use-scroll-motion";
 import { KIND_LABELS, normalizeCode, shortName, type Course } from "@/lib/curriculum";
+import {
+  courseRelationStyle,
+  edgePathLayer,
+  type EdgePathLayer,
+  type PathRelation,
+} from "@/lib/flowchart-presentation";
 import { buildCourseGraph, getRelatedPath, type CourseGraphEdge } from "@/lib/prerequisites";
-import { courseState, type CourseStatus } from "@/lib/status";
+import { courseState, STATUS_LABELS, type CourseStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
-type Filter = "todas" | CourseStatus;
+export type FlowchartFilter = "todas" | CourseStatus;
 
-const FILTERS: { key: Filter; label: string }[] = [
+const FILTERS: { key: FlowchartFilter; label: string }[] = [
   { key: "todas", label: "Todas" },
   { key: "concluida", label: "Concluídas" },
   { key: "disponivel", label: "Disponíveis" },
@@ -54,9 +60,12 @@ const TOUCH_SCROLL_LOCK_TOLERANCE = DRAG_TOLERANCE * 2;
 
 interface Props {
   courses: Course[];
+  filter: FlowchartFilter;
+  onFilterChange: (filter: FlowchartFilter) => void;
   showElectives: boolean;
   layoutKey: string;
   completed: Set<string>;
+  projected: Set<string>;
   recommended: Set<string>;
   onSelect: (course: Course) => void;
   selectedCode: string | null;
@@ -109,19 +118,6 @@ interface PinchSession {
   worldY: number;
 }
 
-type PathRelation = "selected" | "ancestor" | "descendant" | "unrelated" | "none";
-type EdgePathLayer = "background" | "foreground";
-
-export function courseRelationStyle(relation: PathRelation): CSSProperties {
-  return relation === "unrelated" ? { filter: "brightness(0.55) saturate(0.5)" } : {};
-}
-
-export function edgePathLayer(relation: PathRelation, hasRelatedPath: boolean): EdgePathLayer {
-  return hasRelatedPath && (relation === "ancestor" || relation === "descendant")
-    ? "foreground"
-    : "background";
-}
-
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
 }
@@ -165,6 +161,7 @@ function balancedSubcolumns(courses: Course[]): Course[][] {
 }
 
 function darkCourseVisual(course: Course, status: CourseStatus): string {
+  if (status === "em_andamento") return "border-sky-300 bg-sky-800 text-white";
   if (status === "concluida") return "border-success bg-success text-success-foreground";
   if (status === "recomendada") return "border-recommend bg-recommend text-recommend-foreground";
   if (status === "bloqueada") return "border-slate-500 bg-slate-700 text-slate-100";
@@ -177,16 +174,18 @@ function darkCourseVisual(course: Course, status: CourseStatus): string {
 
 export function Flowchart({
   courses,
+  filter,
+  onFilterChange,
   showElectives,
   layoutKey,
   completed,
+  projected,
   recommended,
   onSelect,
   selectedCode,
 }: Props) {
   const isMobile = useIsMobile();
   const markerPrefix = useId().replace(/:/g, "");
-  const [filter, setFilter] = useState<Filter>("todas");
   const [viewTransform, setViewTransform] = useState<ViewTransform>({ x: 0, y: 0, scale: 1 });
   const [isDragging, setIsDragging] = useState(false);
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
@@ -216,11 +215,12 @@ export function Flowchart({
   const visibleCourses = useMemo(() => {
     if (filter === "todas") return coursesByKind;
     return coursesByKind.filter(
-      (course) => courseState(course, completed, recommended).status === filter,
+      (course) => courseState(course, completed, recommended, projected).status === filter,
     );
-  }, [coursesByKind, filter, completed, recommended]);
+  }, [coursesByKind, filter, completed, recommended, projected]);
   const graph = useMemo(() => buildCourseGraph(visibleCourses), [visibleCourses]);
   const activePathCode = hoveredCode ?? focusedCode ?? pinnedCode;
+  usePrerequisiteMotion(sectionRef, activePathCode);
   const relatedPath = useMemo(
     () => (activePathCode ? getRelatedPath(activePathCode, graph) : null),
     [activePathCode, graph],
@@ -620,7 +620,7 @@ export function Flowchart({
     setHoveredCode(null);
     setFocusedCode(null);
     setPinnedCode(null);
-  }, [layoutKey]);
+  }, [filter, layoutKey]);
 
   useLayoutEffect(() => {
     const compute = (forceFit = false) => {
@@ -787,6 +787,8 @@ export function Flowchart({
   return (
     <section
       ref={sectionRef}
+      id="fluxograma"
+      tabIndex={-1}
       aria-label="Fluxograma curricular"
       className="surface-card overflow-hidden"
       data-active-course-path={activePathCode ?? undefined}
@@ -799,7 +801,7 @@ export function Flowchart({
               type="button"
               aria-pressed={filter === item.key}
               onClick={() => {
-                setFilter(item.key);
+                onFilterChange(item.key);
                 setHoveredCode(null);
                 setFocusedCode(null);
                 setPinnedCode(null);
@@ -932,7 +934,7 @@ export function Flowchart({
                     )}
                     {items.map((course) => {
                       const code = normalizeCode(course.code);
-                      const state = courseState(course, completed, recommended);
+                      const state = courseState(course, completed, recommended, projected);
                       let relation: PathRelation = "none";
                       if (relatedPath) {
                         if (relatedPath.selectedCode === code) relation = "selected";
@@ -968,7 +970,7 @@ export function Flowchart({
                             }
                             onSelect(course);
                           }}
-                          aria-label={`${course.code} ${course.name}. ${state.status}.`}
+                          aria-label={`${course.code} ${course.name}. ${STATUS_LABELS[state.status]}.`}
                           aria-pressed={isMobile ? isPinned : undefined}
                           data-course-code={code}
                           data-course-status={state.status}
@@ -993,7 +995,10 @@ export function Flowchart({
                             {shortName(course.name, 52)}
                           </span>
                           <span className="mt-1 block text-[10px] opacity-80">
-                            {course.hours}h · {KIND_LABELS[course.kind] ?? course.kind}
+                            {course.hours}h ·{" "}
+                            {state.status === "em_andamento"
+                              ? "Em andamento"
+                              : (KIND_LABELS[course.kind] ?? course.kind)}
                           </span>
                         </button>
                       );
@@ -1007,6 +1012,12 @@ export function Flowchart({
       </div>
 
       <div className="flowchart-legend flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border bg-secondary/50 px-4 py-3">
+        {projected.size > completed.size && (
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="size-2.5 rounded-full bg-sky-800" aria-hidden="true" />
+            Em andamento · aprovação simulada
+          </span>
+        )}
         {LEGEND.map((item) => (
           <span
             key={item.label}

@@ -2,7 +2,8 @@ import type { Course } from "./curriculum";
 import { normalizeCode } from "./curriculum";
 import { missingPrerequisites } from "./prerequisites";
 
-export type CourseStatus = "concluida" | "recomendada" | "disponivel" | "bloqueada";
+export type CourseStatus =
+  "concluida" | "em_andamento" | "recomendada" | "disponivel" | "bloqueada";
 
 export interface CourseState {
   status: CourseStatus;
@@ -11,6 +12,7 @@ export interface CourseState {
 
 export const STATUS_LABELS: Record<CourseStatus, string> = {
   concluida: "Concluída",
+  em_andamento: "Em andamento",
   recomendada: "Recomendada",
   disponivel: "Disponível",
   bloqueada: "Bloqueada",
@@ -20,11 +22,13 @@ export function courseState(
   course: Course,
   completed: Set<string>,
   recommended: Set<string>,
+  projected = completed,
 ): CourseState {
   const code = normalizeCode(course.code);
   if (completed.has(code)) return { status: "concluida", missing: [] };
+  if (projected.has(code)) return { status: "em_andamento", missing: [] };
   if (recommended.has(code)) return { status: "recomendada", missing: [] };
-  const missing = missingPrerequisites(course, completed);
+  const missing = missingPrerequisites(course, projected);
   return { status: missing.length ? "bloqueada" : "disponivel", missing };
 }
 

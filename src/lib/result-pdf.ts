@@ -9,6 +9,7 @@ import {
   RESULT_DESCRIPTION,
   RESULT_STATUS_LABELS,
   resultConstraints,
+  unlockSummary,
 } from "./result-content";
 import { isElective, type Solution } from "./solver";
 
@@ -27,7 +28,7 @@ function plainText(value: string): string {
   return Array.from(value)
     .filter((character) => character.charCodeAt(0) >= 32 || "\t\n\r".includes(character))
     .join("")
-    .replace(/[–—]/g, "-");
+    .replace(/\p{Dash_Punctuation}/gu, "-");
 }
 
 /** Formats the current result; it never reruns or changes the recommendation. */
@@ -112,6 +113,17 @@ export function createResultPdf(
   y += 13;
   paragraph(courseName, 12, true, INK, 4);
   paragraph(RESULT_DESCRIPTION, 10, false, MUTED, 6);
+  if (solution.inProgress.length) {
+    paragraph(
+      "Esta simulação pressupõe aprovação em " +
+        solution.inProgress.map((c) => readableName(c.name)).join(", ") +
+        ".",
+      10,
+      true,
+      GREEN,
+      5,
+    );
+  }
 
   if (solution.status !== "otimo") {
     heading(RESULT_STATUS_LABELS[solution.status]);
@@ -156,6 +168,10 @@ export function createResultPdf(
       paragraph(metadata, 9, false, GREEN, 3);
       paragraph(reason);
       separator();
+    }
+    heading(unlockSummary(solution));
+    for (const course of solution.newlyUnlocked) {
+      paragraph(course.code + " - " + readableName(course.name), 10, false, INK, 2);
     }
   }
 

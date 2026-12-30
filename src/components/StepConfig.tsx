@@ -56,12 +56,7 @@ export function StepConfig({
   return (
     <div className="space-y-6">
       <div>
-        <div className="mb-2">
-          <Label className="text-sm font-semibold">Quantidade de disciplinas</Label>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Escolha exatamente entre {MIN_COURSES} e {maxCourses} disciplinas.
-          </p>
-        </div>
+        <p className="mb-2 text-sm font-semibold">Quantidade de disciplinas</p>
         <div
           role="radiogroup"
           aria-label="Quantidade exata de disciplinas"
@@ -185,7 +180,9 @@ export function StepConfig({
           </AccordionTrigger>
           <AccordionContent>
             <p className="text-xs text-muted-foreground">
-              Clique para excluir da recomendação. Somente disciplinas desbloqueadas aparecem aqui.
+              Clique para excluir a disciplina e suas equivalentes da recomendação. A lista mostra
+              apenas as disciplinas liberadas{" "}
+              {options.inProgressCodes?.length ? "na simulação" : "pelo histórico"}.
             </p>
             {availableCourses.length === 0 ? (
               <p className="mt-3 text-sm text-muted-foreground">
@@ -228,7 +225,10 @@ export function StepConfig({
       </Accordion>
 
       {warning && (
-        <p className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+        <p
+          role="alert"
+          className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
+        >
           {warning}
         </p>
       )}

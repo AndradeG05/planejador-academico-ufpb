@@ -1,10 +1,11 @@
-import { useRef, type CSSProperties, type KeyboardEvent } from "react";
+import { useRef, type KeyboardEvent } from "react";
+import { Waves } from "lucide-react";
 
 import "./PlannerMenu.css";
 
 const MENU_ITEMS = [
   { id: "ferramenta", label: "Ferramenta" },
-  { id: "como-utilizar", label: "Como utilizar" },
+  { id: "como-utilizar", label: "Como usar" },
   { id: "contatos", label: "Contatos" },
 ] as const;
 
@@ -17,7 +18,6 @@ interface Props {
 
 export function PlannerMenu({ activeView, onChange }: Props) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const activeIndex = MENU_ITEMS.findIndex((item) => item.id === activeView);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     let nextIndex: number;
@@ -43,33 +43,41 @@ export function PlannerMenu({ activeView, onChange }: Props) {
   };
 
   return (
-    <div
-      className="planner-menu"
-      role="tablist"
-      aria-label="Menu principal"
-      aria-orientation="horizontal"
-      style={{ "--menu-index": activeIndex } as CSSProperties}
-    >
-      <span className="planner-menu-indicator" aria-hidden="true" />
-      {MENU_ITEMS.map((item, index) => (
-        <button
-          key={item.id}
-          ref={(node) => {
-            tabs.current[index] = node;
-          }}
-          type="button"
-          role="tab"
-          id={`menu-${item.id}`}
-          aria-controls={`painel-${item.id}`}
-          aria-selected={activeView === item.id}
-          tabIndex={activeView === item.id ? 0 : -1}
-          className="planner-menu-tab"
-          onClick={() => onChange(item.id)}
-          onKeyDown={(event) => handleKeyDown(event, index)}
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>
+    <header className="planner-topbar">
+      <button
+        type="button"
+        className="planner-brand"
+        aria-label="Planejador UFPB, abrir ferramenta"
+        onClick={() => onChange("ferramenta")}
+      >
+        <Waves aria-hidden="true" size={28} strokeWidth={2.25} />
+        <span>
+          Planejador <strong>UFPB</strong>
+        </span>
+      </button>
+      <nav aria-label="Navegação principal">
+        <div className="planner-menu" role="tablist" aria-label="Seções do planejador">
+          {MENU_ITEMS.map((item, index) => (
+            <button
+              key={item.id}
+              ref={(node) => {
+                tabs.current[index] = node;
+              }}
+              type="button"
+              role="tab"
+              id={`menu-${item.id}`}
+              aria-controls={`painel-${item.id}`}
+              aria-selected={activeView === item.id}
+              tabIndex={activeView === item.id ? 0 : -1}
+              className="planner-menu-tab"
+              onClick={() => onChange(item.id)}
+              onKeyDown={(event) => handleKeyDown(event, index)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+    </header>
   );
 }

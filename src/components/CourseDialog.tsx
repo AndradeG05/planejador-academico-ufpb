@@ -7,6 +7,7 @@ interface Props {
   course: Course | null;
   courses: Course[];
   completed: Set<string>;
+  projected: Set<string>;
   recommended: Set<string>;
   reason?: string | undefined;
   onOpenChange: (open: boolean) => void;
@@ -16,14 +17,15 @@ export function CourseDialog({
   course,
   courses,
   completed,
+  projected,
   recommended,
   reason,
   onOpenChange,
 }: Props) {
-  const state = course ? courseState(course, completed, recommended) : null;
+  const state = course ? courseState(course, completed, recommended, projected) : null;
   const nameOf = (code: string) => {
     const found = courses.find((c) => normalizeCode(c.code) === normalizeCode(code));
-    return found ? `${found.code} — ${readableName(found.name)}` : code;
+    return found ? `${readableName(found.name)} (${found.code})` : code;
   };
 
   return (
@@ -59,6 +61,7 @@ export function CourseDialog({
                   <ul className="space-y-1">
                     {course.prerequisites.map((prereq) => {
                       const done = completed.has(normalizeCode(prereq));
+                      const simulated = !done && projected.has(normalizeCode(prereq));
                       return (
                         <li key={prereq} className="flex items-start gap-2">
                           <span
@@ -69,6 +72,7 @@ export function CourseDialog({
                           </span>
                           <span className={done ? "text-foreground" : "text-muted-foreground"}>
                             {nameOf(prereq)}
+                            {simulated && " · Em andamento, aprovação simulada"}
                           </span>
                         </li>
                       );
